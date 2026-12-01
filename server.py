@@ -1212,7 +1212,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, res)
             if path == "/api/chat/activity":
                 info = get_info(body["url"].strip())
-                if not info.get("duration") or not info.get("chat") or info.get("is_live"):
+                if not info.get("duration") or not info.get("chat"):
                     return self._send(200, {"per_minute": []})
                 if info["platform"] == "youtube":
                     key = "yt:" + info["id"]
