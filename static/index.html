@@ -699,8 +699,10 @@ function setQualities(list) {
   sel.innerHTML = '';
   const add = (v, l) => sel.add(new Option(l, v));
   if (!list) { GENERIC_Q.forEach(([v, l]) => add(v, l)); return; }
-  add('', 'Best available');
-  list.forEach(q => add(`${q.height}|${q.fps}`, q.label));
+  // Above 1080p YouTube has only VP9/AV1, which editing apps can't import; "Best available" stays H.264.
+  const odd = list.some(q => q.h264 === false);
+  add('', odd ? 'Best available (H.264)' : 'Best available');
+  list.forEach(q => add(`${q.height}|${q.fps}`, q.label + (q.h264 === false ? ' · VP9/AV1, may not open in editing apps' : '')));
 }
 setQualities(null);
 
@@ -802,7 +804,7 @@ $('#dlBtn').onclick = async () => {
   } catch (e) { $('#fetchErr').textContent = e.message; $('#fetchErr').classList.remove('hidden'); }
 };
 
-/* ---------- trim timeline (with chat activity for Twitch VODs) ---------- */
+/* ---------- trim timeline (with chat activity for Twitch VODs and YouTube stream replays) ---------- */
 let trimDur = 0, trimDrag = null;
 function trimSetup(i) {
   trimDur = i && !i.is_live ? i.duration || 0 : 0;
@@ -812,7 +814,7 @@ function trimSetup(i) {
   $('#trimGraph').innerHTML = '';
   $('#trimHint').textContent = trimDur ? 'Drag across the bar or its handles to pick a section, or type exact times.' : 'Leave empty for the whole video. Times are h:mm:ss.';
   trimDraw();
-  if (trimDur && i.platform === 'twitch' && i.chat) {
+  if (trimDur && (i.platform === 'twitch' || i.platform === 'youtube') && i.chat) {
     const url = i.url;
     api('/api/chat/activity', {url}).then(a => {
       if (!current || current.url !== url || !a.per_minute?.length) return;

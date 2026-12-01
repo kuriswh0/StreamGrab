@@ -8,7 +8,9 @@ import compat
 import html
 import json
 import os
+import re
 import subprocess
+import time
 import urllib.parse
 import threading
 import urllib.request
@@ -261,6 +263,77 @@ def download_youtube_chat(url, workdir, start=0, end=None, cancel=None, progress
     msgs = parse_youtube_live_chat(path, start, end)
     os.remove(path)
     return msgs
+
+
+YT_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+         "Version/18.0 Safari/605.1.15")
+
+
+def _yt_get(url, data=None, timeout=30):
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": YT_UA, "Accept-Language": "en",
+                                                          "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def _json_after(text, marker):
+    i = text.index(marker) + len(marker)
+    return json.JSONDecoder().raw_decode(text[i:].lstrip())[0]
+
+
+def youtube_activity(video_id, duration, bins=120, workers=8):
+    """Rough chat activity across a YouTube stream replay, like twitch_activity.
+
+    The watch page gives a chat replay continuation; YouTube's replay endpoint then returns the next
+    ~100 messages from any point in the video (currentPlayerState.playerOffsetMs), as the player does
+    when you seek. One request per slot, run in parallel.
+    """
+    page = _yt_get(f"https://www.youtube.com/watch?v={urllib.parse.quote(video_id)}")
+    init = _json_after(page, "var ytInitialData =")
+    key = re.search(r'"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"', page).group(1)
+    ctx = _json_after(page, '"INNERTUBE_CONTEXT":')
+    cont = (init["contents"]["twoColumnWatchNextResults"]["conversationBar"]["liveChatRenderer"]
+            ["continuations"][0]["reloadContinuationData"]["continuation"])
+    endpoint = "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat_replay?key=" + key
+
+    duration = max(1.0, float(duration or 0))
+    bins = int(max(8, min(bins, duration // 15 or 8)))
+    step = duration / bins
+
+    def offsets(lo):
+        body = {"context": ctx, "continuation": cont, "currentPlayerState": {"playerOffsetMs": str(int(lo * 1000))}}
+        for attempt in range(3):
+            try:
+                d = json.loads(_yt_get(endpoint, json.dumps(body).encode()))
+                break
+            except Exception:  # noqa: BLE001
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
+        acts = d.get("continuationContents", {}).get("liveChatContinuation", {}).get("actions") or []
+        out = []
+        for a in acts:
+            r = a.get("replayChatItemAction") or {}
+            if "videoOffsetTimeMsec" in r and any("addChatItemAction" in x for x in r.get("actions") or []):
+                out.append(int(r["videoOffsetTimeMsec"]) / 1000)
+        return out
+
+    def rate(i):
+        lo = i * step
+        try:
+            ts = [t for t in offsets(lo) if t >= lo]
+        except Exception:  # noqa: BLE001 - one missing slot just reads as quiet
+            return 0.0
+        if not ts:
+            return 0.0
+        # A page reaching past the slot covers all of it; one that stops early covers only up to its last message.
+        if max(ts) >= lo + step or lo + step >= duration - 1:
+            return sum(1 for t in ts if t < lo + step) / step * 60
+        return len(ts) / max(5.0, max(ts) - lo) * 60
+
+    with ThreadPoolExecutor(workers) as pool:
+        values = list(pool.map(rate, range(bins)))
+    return {"duration": duration, "step": step, "per_minute": [round(v, 1) for v in values]}
 
 
 # ---------------------------------------------------------------- writers

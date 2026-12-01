@@ -162,7 +162,11 @@ def get_info(url):
         fps = round(f.get("fps") or 30)
         label = f"{h}p" + (str(fps) if fps > 30 else "")
         if label not in qualities:
-            qualities[label] = {"height": h, "fps": max(fps, 30), "label": label}
+            qualities[label] = {"height": h, "fps": max(fps, 30), "label": label, "h264": False}
+        # Editing apps (Premiere, Final Cut, ...) want H.264. YouTube only offers it up to 1080p; above
+        # that it's VP9/AV1, which the UI marks so a pick for editing can stay at an H.264 height.
+        if str(f.get("vcodec") or "").startswith(("avc1", "h264")):
+            qualities[label]["h264"] = True
     subs = info.get("subtitles") or {}
     summary = {
         "url": info.get("webpage_url") or url,
@@ -273,7 +277,7 @@ def preview_sample(url, at):
 # ------------------------------------------------------------------ preview frames
 
 _STREAM_URLS, _FRAMES = {}, {}
-_ACTIVITY = {}  # Twitch VOD id -> chat activity for the trim timeline
+_ACTIVITY = {}  # Twitch VOD id or "yt:<id>" -> chat activity for the trim timeline
 POSTER_FRACTIONS = (0.1, 0.3, 0.5, 0.7, 0.9)  # the 5 preview frames the refresh button cycles through
 
 
@@ -540,7 +544,7 @@ class Job:
         # stream through ffmpeg (which runs at about 2x real time).
         cut_here = youtube and trimmed and 0 < (self.info.get("duration") or 0) <= 3600
         cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--newline", "--progress",
-               "-N", str(SETTINGS["fragments"]), "-f", "ba/b" if audio_only else self._format(),
+               "-N", str(SETTINGS["fragments"]), *(["-f", "ba/b"] if audio_only else ["-f", self._format(), *self._sort()]),
                "-o", base_path + (".full" if cut_here else "") + ".%(ext)s",
                "--progress-template",
                "download:@@P %(progress.downloaded_bytes)s|%(progress.total_bytes)s|"
@@ -688,6 +692,14 @@ class Job:
             if self.stage.startswith("Downloading"):
                 self.detail = f"{human_size(size)} downloaded  ·  {human_size(max(0, speed))}/s"
 
+    def _sort(self):
+        """yt-dlp's default picks AV1/VP9 video and Opus audio on YouTube, which editing apps can't import.
+        Prefer H.264 + AAC: "Best available" takes the best H.264 (1080p on YouTube), and a picked height
+        keeps that height, with H.264 when it exists there. AAC audio is always on offer."""
+        if self.opts.get("height"):
+            return ["-S", "res,fps,vcodec:h264,acodec:aac"]
+        return ["-S", "vcodec:h264,res,fps,acodec:aac"]
+
     def _format(self):
         h, fps = self.opts.get("height"), self.opts.get("fps")
         if h:
@@ -824,7 +836,7 @@ class Job:
             recorder = live.TwitchChatRecorder(st["login"])
             recorder.start()
 
-        cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--newline", "-f", self._format(),
+        cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--newline", "-f", self._format(), *self._sort(),
                "-o", base_path + ".%(ext)s", "--print", "after_move:@@F %(filepath)s"]
         if platform == "youtube" and o.get("from_start"):
             cmd.append("--live-from-start")
@@ -1200,8 +1212,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, res)
             if path == "/api/chat/activity":
                 info = get_info(body["url"].strip())
+                if not info.get("duration") or not info.get("chat") or info.get("is_live"):
+                    return self._send(200, {"per_minute": []})
+                if info["platform"] == "youtube":
+                    key = "yt:" + info["id"]
+                    if key not in _ACTIVITY:
+                        _ACTIVITY[key] = chat.youtube_activity(info["id"], info["duration"])
+                    return self._send(200, _ACTIVITY[key])
                 vod = twitch_vod_id({"extractor_key": info["kind"], "id": info["id"]}, info.get("url") or body["url"])
-                if not vod or not info.get("duration"):
+                if not vod:
                     return self._send(200, {"per_minute": []})
                 if vod not in _ACTIVITY:
                     _ACTIVITY[vod] = chat.twitch_activity(vod, info["duration"])
