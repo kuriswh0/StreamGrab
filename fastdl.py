@@ -159,3 +159,64 @@ def download_section(url, fmt, out_path, start, end, workers=12, progress=None, 
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return out_path, actual_start
+
+
+def _stream_starts(path):
+    p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time", "-of", "csv=p=0", path],
+                       capture_output=True, text=True, timeout=120)
+    starts = {}
+    for line in p.stdout.split():
+        kind, _, t = line.partition(",")
+        try:
+            starts.setdefault(kind, float(t))
+        except ValueError:
+            pass
+    return starts.get("video"), starts.get("audio")
+
+
+def align_av(path, tolerance=0.025):
+    """Makes the sound and picture of an .mp4 start at the same moment, keeping them in sync.
+
+    A clip cut without re-encoding usually has one track start a fraction of a second after the other
+    (Twitch: picture ~0.2 s after the sound). Players honour that offset, but editing apps tend to line
+    both tracks up at 0, so the sound runs early or late. Sound that starts first is trimmed to the
+    picture (stream copy, exact to one audio frame, ~21 ms); sound that starts later is padded with
+    silence (only the audio is re-encoded). Returns how far into the new file the picture starts
+    (seconds, 0 to ~0.02), or None if nothing was changed."""
+    v, a = _stream_starts(path)
+    if v is None or a is None or abs(v - a) < tolerance:
+        return None
+    tmp = path + ".align.mp4"
+    tmp_audio = path + ".align.m4a"
+    try:
+        if v > a:  # sound first: drop the sound before the first picture
+            p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time",
+                                "-of", "csv=p=0", "-read_intervals", f"%{v + 0.5:.3f}", path],
+                               capture_output=True, text=True, timeout=120)
+            pts = [float(x.strip(",")) for x in p.stdout.split() if x.strip(",").replace(".", "", 1).replace("-", "", 1).isdigit()]
+            before = [t for t in pts if t <= v + 0.0005]
+            if not before:
+                return None
+            cut = max(before)  # the last audio frame that starts at or before the first picture
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-map", "0:a:0", "-c", "copy",
+                            "-ss", f"{cut - a:.6f}", tmp_audio], check=True, capture_output=True, timeout=3600)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-itsoffset", f"{-(cut - a):.6f}", "-i", path, "-i", tmp_audio,
+                            "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "0", "-c", "copy",
+                            "-movflags", "+faststart", tmp], check=True, capture_output=True, timeout=3600)
+        else:  # picture first: pad the start of the sound with silence
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-itsoffset", f"{-v:.6f}", "-i", path,
+                            "-map", "0:v:0", "-map", "0:a:0", "-map_metadata", "0",
+                            "-c:v", "copy", "-af", "aresample=async=1:first_pts=0",
+                            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp],
+                           check=True, capture_output=True, timeout=3600)
+        nv, na = _stream_starts(tmp)
+        if nv is None or na is None or abs(nv - na) >= abs(v - a):
+            return None
+        os.replace(tmp, path)
+        return max(0.0, nv - na)
+    finally:
+        for f in (tmp, tmp_audio):
+            try:
+                os.remove(f)
+            except OSError:
+                pass

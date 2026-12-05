@@ -520,6 +520,10 @@ class Job:
                 video_file = self._download_video(base_path, start, end)
             if self.cancel.is_set():
                 return
+            if video_file and video_file.endswith(".mp4") and not o.get("audio_only"):
+                self._align(video_file)
+            if self.cancel.is_set():
+                return
             # A cut without re-encoding starts on a keyframe, slightly before the chosen start: chat,
             # captions and the baked-in chat use that real start so they stay in sync with the video.
             if trimmed and getattr(self, "clip_start", None) is not None:
@@ -670,6 +674,16 @@ class Job:
         if self.proc.returncode != 0 and not self.cancel.is_set():
             return None, [l for l in tail if "ERROR" in l] or tail[-4:]
         return final, None
+
+    def _align(self, video_file):
+        """Sound and picture start together, so editing apps don't put them out of sync (see fastdl.align_av)."""
+        self.stage, self.detail, self.progress = "Lining up sound and picture", "", 1.0
+        try:
+            shift = fastdl.align_av(video_file)
+        except Exception:  # noqa: BLE001 - the file is still fine for players, just not realigned
+            return
+        if shift is not None and getattr(self, "clip_start", None) is not None:
+            self.clip_start -= shift  # the picture now starts `shift` seconds into the file
 
     def _fast_section(self, base_path, start, end):
         """Trimmed Twitch VODs: fetch only the needed segments, many at once (see fastdl.py)."""
