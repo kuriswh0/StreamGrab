@@ -150,8 +150,11 @@ def clean_title(info):
 
 
 def get_info(url):
-    if url in INFO_CACHE:
-        return INFO_CACHE[url]
+    hit = INFO_CACHE.get(url)
+    # A VOD of a stream that's still live keeps growing: its length (which the chat download and the
+    # trim bar go by) is only good for a moment, so it's looked up again rather than cached.
+    if hit and (not hit["is_live"] or time.time() - hit["_fetched"] < 30):
+        return hit
     info = run_json(["yt-dlp", "-J", "--no-playlist", "--no-warnings", url])
     plat = platform_of(info)
     qualities = {}
@@ -201,6 +204,7 @@ def get_info(url):
             for t in pts:
                 threading.Thread(target=_quiet, args=(full_frame, url, t), daemon=True).start()
         threading.Thread(target=prefetch, daemon=True).start()
+    summary["_fetched"] = time.time()
     INFO_CACHE[url] = summary
     return summary
 
@@ -528,7 +532,10 @@ class Job:
                 self._download_chat(base_path, start, end, video_file)
                 self.chat_offset = start or 0
                 if o.get("burn") and video_file and not o.get("audio_only") and self.messages is not None:
-                    self._burn(video_file, base_path)
+                    if self.messages:
+                        self._burn(video_file, base_path)
+                    else:  # baking in nothing would just draw the chat backdrop over the video
+                        self.detail = "No chat messages in this section, so nothing was baked in"
         finally:
             release_base(base_path)
 
@@ -719,7 +726,8 @@ class Job:
 
         if info["platform"] == "twitch":
             vod_id = twitch_vod_id({"extractor_key": info["kind"], "id": info["id"]}, self.url)
-            msgs = chat.download_twitch_chat(vod_id, info["duration"], start or 0, end,
+            # The section can reach past info["duration"] if the VOD was still growing when it was looked up.
+            msgs = chat.download_twitch_chat(vod_id, max(info["duration"] or 0, end or 0), start or 0, end,
                                              workers=SETTINGS["chat_workers"],
                                              progress=prog, cancel=self.cancel)
         else:
