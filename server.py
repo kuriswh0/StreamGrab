@@ -1321,12 +1321,10 @@ class Handler(BaseHTTPRequestHandler):
                 target = body.get("path") or os.path.expanduser(SETTINGS["output_dir"])
                 if not body.get("path"):
                     os.makedirs(target, exist_ok=True)
-                if sys.platform == "darwin":
-                    subprocess.Popen(["open", "-R", target] if body.get("path") else ["open", target])
-                elif os.name == "nt":
-                    subprocess.Popen(["explorer", "/select,", target] if body.get("path") else ["explorer", target])
-                else:
-                    subprocess.Popen(["xdg-open", os.path.dirname(target) if body.get("path") else target])
+                try:
+                    compat.reveal(target, select=bool(body.get("path")))
+                except FileNotFoundError:
+                    return self._send(404, {"error": "That file and its folder are gone (moved or deleted)."})
                 return self._send(200, {"ok": True})
             if path == "/api/open":
                 target = body["path"]

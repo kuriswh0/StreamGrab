@@ -400,7 +400,6 @@
     <div class="vbody">
       <div class="urlbox">
         <textarea id="aUrl" class="grow" rows="1" placeholder="Paste YouTube links (one per line). Twitch works too."></textarea>
-        <button class="btn sec" id="aAdd" style="padding:11px 16px">Add</button>
       </div>
       <div id="aErr" class="err hidden"></div>
       <div class="card welcome" id="aWelcome"><div class="big">♪</div><div><b>Save the sound from a video</b>
@@ -432,7 +431,6 @@
     <div class="vbody">
       <div class="urlbox">
         <textarea id="sUrl" class="grow" rows="1" placeholder="Paste links to posts on X, Instagram or TikTok (one per line)"></textarea>
-        <button class="btn sec" id="sAdd" style="padding:11px 16px">Add</button>
       </div>
       <div id="sErr" class="err hidden"></div>
       <div class="card welcome" id="sWelcome"><div class="big">◎</div><div><b>Save videos from social posts</b>
@@ -965,7 +963,7 @@ function audAdd() {
   });
   audRender();
 }
-$('#aAdd').onclick = audAdd;
+$('#aUrl').addEventListener('blur', audAdd);  // typed in by hand: added once the box is left
 $('#aUrl').addEventListener('paste', () => setTimeout(audAdd, 0));
 $('#aUrl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); audAdd(); } });
 $('#aUrl').addEventListener('input', () => { $('#aUrl').style.height = 'auto'; $('#aUrl').style.height = $('#aUrl').scrollHeight + 2 + 'px'; });
@@ -1023,7 +1021,7 @@ function socAdd() {
   });
   socRender();
 }
-$('#sAdd').onclick = socAdd;
+$('#sUrl').addEventListener('blur', socAdd);  // typed in by hand: added once the box is left
 $('#sUrl').addEventListener('paste', () => setTimeout(socAdd, 0));
 $('#sUrl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); socAdd(); } });
 $('#sUrl').addEventListener('input', () => { $('#sUrl').style.height = 'auto'; $('#sUrl').style.height = $('#sUrl').scrollHeight + 2 + 'px'; });
@@ -1164,7 +1162,7 @@ $('#jobs').addEventListener('click', async e => {
   const t = e.target;
   if (t.dataset.q) { setQFilter(t.dataset.q); return; }
   if (t.dataset.act) { await api(`/api/jobs/${t.dataset.id}/${t.dataset.act}`, t.dataset.act === 'burn' ? {style: chatStyle} : {}); if (t.dataset.act === 'retry') await api(`/api/jobs/${t.dataset.id}/remove`, {}); refresh(); }
-  else if (t.dataset.reveal) api('/api/reveal', {path: t.dataset.reveal});
+  else if (t.dataset.reveal) api('/api/reveal', {path: t.dataset.reveal}).catch(err => { t.textContent = 'Folder not found'; t.title = err.message; t.disabled = true; });
   else if (t.dataset.open) api('/api/open', {path: t.dataset.open});
 });
 $('#clearBtn').onclick = async () => { await api('/api/jobs/clear', {}); refresh(); };

@@ -112,3 +112,69 @@ def pick_files():
              "$d.Filter='Audio and video|*.mp3;*.flac;*.wav;*.aif;*.aiff;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.alac;*.ape;"
              "*.wv;*.mka;*.ac3;*.mp4;*.mkv;*.mov;*.webm|All files|*.*';")
     return [l.strip() for l in _dialog(setup, "($d.FileNames -join \"`n\")").splitlines() if l.strip()]
+
+
+def reveal(path, select=True):
+    """Shows a file (selected) or a folder in Finder / File Explorer, in front of the StreamGrab window.
+
+    A file that has since been moved or deleted shows the folder it was in, if that still exists."""
+    if select and not os.path.exists(path):
+        path, select = os.path.dirname(path), False
+        while path and not os.path.isdir(path) and os.path.dirname(path) != path:
+            path = os.path.dirname(path)
+    if not os.path.exists(path):
+        raise FileNotFoundError(path)
+    if MAC:
+        subprocess.Popen(["open", "-R", path] if select else ["open", path])  # `open` brings Finder forward
+    elif WINDOWS:
+        _reveal_windows(os.path.normpath(path), select)
+    else:
+        subprocess.Popen(["xdg-open", os.path.dirname(path) if select else path])
+
+
+def _reveal_windows(path, select):
+    import ctypes
+    import time
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowExW.restype = wintypes.HWND
+    user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.GetForegroundWindow.restype = wintypes.HWND
+
+    def explorer_windows():
+        found, h = [], None
+        while True:
+            h = user32.FindWindowExW(None, h, "CabinetWClass", None)
+            if not h:
+                return found
+            buf = ctypes.create_unicode_buffer(512)
+            user32.GetWindowTextW(h, buf, 512)
+            found.append((h, buf.value))
+
+    before = {h for h, _ in explorer_windows()}
+    # Only the app in front may bring a window forward, and that's the StreamGrab window (Edge), not
+    # this background process. Pressing and releasing Alt is the standard way to be allowed; letting
+    # any process take the foreground covers Explorer bringing its own window up.
+    user32.keybd_event(0x12, 0, 0, 0)
+    user32.keybd_event(0x12, 0, 2, 0)
+    user32.AllowSetForegroundWindow(-1)
+    # One string: explorer wants /select,"C:\path" as a single argument, which list quoting breaks.
+    subprocess.Popen(f'explorer /select,"{path}"' if select else f'explorer "{path}"')
+    folder = os.path.basename(os.path.dirname(path) if select else path) or path
+    target = None
+    for i in range(40):  # up to 4 s for the window to appear
+        time.sleep(0.1)
+        wins = explorer_windows()
+        new = [h for h, _ in wins if h not in before]
+        named = [h for h, title in wins if title == folder or title.startswith(folder + " - ")]
+        target = (new or [None])[0] or (named[0] if named and i > 10 else None)
+        if target:
+            break
+    if not target:
+        return
+    if user32.IsIconic(target):
+        user32.ShowWindow(target, 9)  # SW_RESTORE
+    user32.keybd_event(0x12, 0, 0, 0)
+    user32.keybd_event(0x12, 0, 2, 0)
+    user32.SetForegroundWindow(target)
+    user32.BringWindowToTop(target)
