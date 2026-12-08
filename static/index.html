@@ -122,6 +122,8 @@
   .group { display:flex; flex-direction:column; gap:13px; }
   .pill { display:inline-block; font-size:10px; font-weight:800; padding:2px 8px; border-radius:20px; background:var(--line2); color:var(--text); text-transform:uppercase; letter-spacing:.3px; }
   .pill.twitch { background:var(--accent); } .pill.youtube { background:var(--yt); }
+  .pill.x { background:#000; border:1px solid var(--line2); } .pill.instagram { background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af); }
+  .pill.tiktok { background:#111; box-shadow:inset 2px 0 #25f4ee, inset -2px 0 #fe2c55; }
   .pill.ok { background:#12352a; color:var(--ok); } .pill.no { background:#3a2226; color:#ff9b9b; }
   .pill.live { background:var(--rec); } .pill.off { background:var(--line2); color:var(--dim); }
   .err { color:var(--err); white-space:pre-wrap; font-size:13px; }
@@ -316,6 +318,7 @@
     <div class="logo"><div class="mark">▼</div><span>Stream<em>Grab</em></span></div>
     <button class="nav on" data-tab="download"><span class="i">⬇︎</span><span>Download</span></button>
     <button class="nav" data-tab="audio"><span class="i">♪</span><span>YouTube to MP3</span></button>
+    <button class="nav" data-tab="social" title="Videos from X, Instagram and TikTok"><span class="i">◎</span><span>Social videos</span></button>
     <button class="nav" data-tab="browse"><span class="i">▦</span><span>Browse channel</span></button>
     <button class="nav" data-tab="live"><span class="i">●</span><span>Live</span><span class="badge hidden" id="liveBadge"></span></button>
     <button class="nav" data-tab="convert"><span class="i">♫</span><span>Convert audio</span></button>
@@ -348,6 +351,7 @@
           <ul><li>Twitch VODs, highlights, clips and uploads; YouTube videos and past livestreams</li>
             <li>Pick the quality, trim a section, and save the chat (or bake it into the video)</li>
             <li>Just the sound? Use the <b>YouTube to MP3</b> page.</li>
+            <li>Videos from X, Instagram or TikTok? Use the <b>Social videos</b> page.</li>
             <li>Several links at once? Put one per line and press Download.</li></ul></div>
       </div>
       <div id="info" class="card info hidden"></div>
@@ -419,6 +423,36 @@
       <div class="sum"><b id="aSum">No links added</b><span id="aSub">Paste a link above.</span></div>
       <button class="btn sec folderbtn" id="aDir" title="Choose where the audio is saved"><span>📁</span><span class="ell dirtxt">Download folder</span></button>
       <button class="btn lg" id="aBtn" disabled>⬇︎ Download audio</button>
+    </div>
+  </section>
+
+  <!-- X / INSTAGRAM / TIKTOK -->
+  <section class="view hidden" id="tab-social">
+    <div class="vhead"><h1>X, Instagram and TikTok</h1></div>
+    <div class="vbody">
+      <div class="urlbox">
+        <textarea id="sUrl" class="grow" rows="1" placeholder="Paste links to posts on X, Instagram or TikTok (one per line)"></textarea>
+        <button class="btn sec" id="sAdd" style="padding:11px 16px">Add</button>
+      </div>
+      <div id="sErr" class="err hidden"></div>
+      <div class="card welcome" id="sWelcome"><div class="big">◎</div><div><b>Save videos from social posts</b>
+        <ul><li>Posts and videos on X (Twitter), Instagram reels and posts, and TikToks</li>
+          <li>A post with several videos saves each one as its own file</li>
+          <li>Videos are saved as MP4 (H.264), which editing apps open</li>
+          <li>Posts that only signed-in users can see can't be downloaded</li></ul></div></div>
+      <div class="row hidden" id="sBar"><b class="grow" id="sCount"></b><a class="link" id="sClear">Clear list</a></div>
+      <div class="alist" id="sList"></div>
+
+      <div class="card group">
+        <div class="lbl">Save as</div>
+        <div class="seg opt" id="sFmt"><button data-f="video">Video (MP4)</button><button data-f="mp3">Sound only (MP3)</button></div>
+        <div class="hint" id="sFmtHint"></div>
+      </div>
+    </div>
+    <div class="actbar">
+      <div class="sum"><b id="sSum">No links added</b><span id="sSub">Paste a link above.</span></div>
+      <button class="btn sec folderbtn" id="sDir" title="Choose where these videos are saved"><span>📁</span><span class="ell dirtxt">Download folder</span></button>
+      <button class="btn lg" id="sBtn" disabled>⬇︎ Download</button>
     </div>
   </section>
 
@@ -683,7 +717,7 @@ const fileLabel = p => {
 /* ---------- tabs ---------- */
 function showTab(name) {
   document.querySelectorAll('.nav[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
-  ['download', 'audio', 'browse', 'live', 'style', 'convert'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== name));
+  ['download', 'audio', 'social', 'browse', 'live', 'style', 'convert'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== name));
   $('.app').classList.toggle('full', name === 'style');
   if (name === 'style') openStyleEditor();
 }
@@ -949,6 +983,63 @@ $('#aBtn').onclick = async () => {
   } catch (e) { $('#aErr').textContent = e.message; $('#aErr').classList.remove('hidden'); }
 };
 audRender();
+
+/* ---------- x / instagram / tiktok ---------- */
+const SITE_NAME = {x: 'X', instagram: 'Instagram', tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube'};
+const soc = {items: [], fmt: localStorage.getItem('sg.sFmt') || 'video'};
+function socRender() {
+  $('#sList').innerHTML = soc.items.map((it, k) => `<div class="arow ${it.error ? 'bad' : ''}">
+    <div class="th" style="${it.thumbnail ? `background-image:url('${esc(it.thumbnail)}')` : ''}">${it.duration ? `<span>${fmtDur(it.duration)}</span>` : ''}</div>
+    <div class="grow" style="min-width:0"><div class="t" title="${esc(it.title || it.url)}">${esc(it.title || it.url)}</div>
+      <div class="m">${it.platform && !it.error ? `<span class="pill ${esc(it.platform)}">${esc(SITE_NAME[it.platform] || it.platform)}</span> ` : ''}${esc(it.error || (it.loading ? 'Getting info…'
+        : [it.channel, it.count > 1 ? `${it.count} videos` : ''].filter(Boolean).join(' · ')))}</div></div>
+    <button class="x" data-k="${k}" title="Remove">✕</button></div>`).join('');
+  const ok = soc.items.filter(it => !it.error && !it.loading), n = ok.reduce((a, it) => a + (it.count || 1), 0);
+  const waiting = soc.items.some(it => it.loading);
+  $('#sWelcome').classList.toggle('hidden', soc.items.length > 0);
+  $('#sBar').classList.toggle('hidden', !soc.items.length);
+  $('#sCount').textContent = `${soc.items.length} link${soc.items.length === 1 ? '' : 's'}`;
+  document.querySelectorAll('#sFmt button').forEach(b => b.classList.toggle('on', b.dataset.f === soc.fmt));
+  $('#sFmtHint').textContent = soc.fmt === 'video' ? 'The best quality the site offers, in H.264 so editing apps can open it.'
+    : 'Just the sound, as a 320 kbps MP3 with the post\'s title and cover art.';
+  const what = soc.fmt === 'video' ? 'video' : 'sound file';
+  $('#sSum').textContent = n ? `${n} ${what}${n === 1 ? '' : 's'}` : 'No links added';
+  $('#sSub').textContent = waiting ? 'Getting info…' : !soc.items.length ? 'Paste a link above.'
+    : soc.items.some(it => it.error) ? 'Links that failed are skipped.' : '';
+  $('#sBtn').disabled = !ok.length || waiting;
+}
+function socAdd() {
+  const list = $('#sUrl').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
+  $('#sUrl').value = ''; $('#sUrl').style.height = '';
+  $('#sErr').classList.add('hidden');
+  list.filter(u => !soc.items.some(it => it.url === u || it.input === u)).forEach(u => {
+    const it = {url: u, input: u, loading: true};
+    soc.items.push(it);
+    api('/api/info', {url: u}).then(i => Object.assign(it, {url: i.url || u, title: i.title, channel: i.channel, platform: i.platform,
+      thumbnail: i.thumbnail, duration: i.duration, count: i.count || 1, loading: false,
+      error: i.is_live ? 'This is a live stream: record it on the Live page.' : ''}))
+      .catch(e => Object.assign(it, {loading: false, error: e.message.replace(/^ERROR:\s*(\[[\w:]+\]\s*[^:]+:\s*)?/, '')}))
+      .finally(socRender);
+  });
+  socRender();
+}
+$('#sAdd').onclick = socAdd;
+$('#sUrl').addEventListener('paste', () => setTimeout(socAdd, 0));
+$('#sUrl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); socAdd(); } });
+$('#sUrl').addEventListener('input', () => { $('#sUrl').style.height = 'auto'; $('#sUrl').style.height = $('#sUrl').scrollHeight + 2 + 'px'; });
+$('#sList').addEventListener('click', e => { if (e.target.dataset.k != null) { soc.items.splice(+e.target.dataset.k, 1); socRender(); } });
+$('#sClear').onclick = () => { soc.items = []; socRender(); };
+$('#sFmt').onclick = e => { const f = e.target.dataset.f; if (f) { soc.fmt = f; localStorage.setItem('sg.sFmt', f); socRender(); } };
+$('#sBtn').onclick = async () => {
+  const list = soc.items.filter(it => !it.error && !it.loading);
+  if (!list.length) return;
+  const opts = soc.fmt === 'video' ? {video: true, chat: false} : {video: true, chat: false, audio_only: true, audio_format: 'mp3'};
+  try {
+    await api('/api/jobs', {urls: list.map(it => it.url), opts: {...opts, output_dir: dlDir || undefined}});
+    soc.items = soc.items.filter(it => it.error); socRender(); setQFilter('active');
+  } catch (e) { $('#sErr').textContent = e.message; $('#sErr').classList.remove('hidden'); }
+};
+socRender();
 
 /* ---------- browse ---------- */
 const TABS = {

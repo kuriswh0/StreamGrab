@@ -117,7 +117,27 @@ def platform_of(info):
         return "twitch"
     if ex.startswith("youtube"):
         return "youtube"
+    for key, name in (("twitter", "x"), ("instagram", "instagram"), ("tiktok", "tiktok")):
+        if ex.startswith(key):
+            return name
     return "other"
+
+
+SOCIAL = ("x", "instagram", "tiktok")
+
+
+def friendly_error(msg, url=""):
+    """yt-dlp's errors for social posts point at cookie options and bug trackers; say what happened."""
+    low = msg.lower()
+    site = "Instagram" if "instagram" in low or "instagram.com" in url else "X" if "twitter" in low or "x.com" in url \
+        else "TikTok" if "tiktok" in low or "tiktok.com" in url else ""
+    if site and ("login" in low or "log in" in low or "cookies" in low or "rate-limit" in low or "nsfw" in low):
+        return f"{site} only shows this post to signed-in users, so it can't be downloaded."
+    if "no video could be found" in low or "there is no video" in low or "no video formats" in low:
+        return "This post has no video."
+    if site and ("not found" in low or "404" in low or "does not exist" in low or "unavailable" in low):
+        return f"This {site} post doesn't exist any more, or it's private."
+    return msg
 
 
 def twitch_vod_id(info, url):
@@ -155,10 +175,17 @@ def get_info(url):
     # trim bar go by) is only good for a moment, so it's looked up again rather than cached.
     if hit and (not hit["is_live"] or time.time() - hit["_fetched"] < 30):
         return hit
-    info = run_json(["yt-dlp", "-J", "--no-playlist", "--no-warnings", url])
+    try:
+        info = run_json(["yt-dlp", "-J", "--no-playlist", "--no-warnings", url])
+    except RuntimeError as e:
+        raise RuntimeError(friendly_error(str(e), url)) from None
     plat = platform_of(info)
+    # A tweet with several videos or an Instagram carousel comes back as a list (photos are left out).
+    entries = [e for e in (info.get("entries") or []) if e and e.get("formats")] if info.get("_type") == "playlist" else []
+    if info.get("_type") == "playlist" and not entries:
+        raise RuntimeError("This post has no video.")
     qualities = {}
-    for f in info.get("formats") or []:
+    for f in [f for e in entries for f in e["formats"]] if entries else info.get("formats") or []:
         h = f.get("height")
         if not h or f.get("vcodec") == "none":
             continue
@@ -178,9 +205,10 @@ def get_info(url):
         "kind": info.get("extractor_key"),
         "title": clean_title(info),
         "channel": info.get("uploader") or info.get("channel") or "",
-        "duration": info.get("duration") or 0,
+        "duration": info.get("duration") or sum(e.get("duration") or 0 for e in entries),
         "upload_date": info.get("upload_date") or "",
-        "thumbnail": info.get("thumbnail") or "",
+        "thumbnail": info.get("thumbnail") or (entries[0].get("thumbnail") if entries else "") or "",
+        "count": len(entries) or 1,  # videos in this post
         "is_live": bool(info.get("is_live")),
         "qualities": sorted(qualities.values(), key=lambda q: (-q["height"], -q["fps"])),
         "chat": bool(twitch_vod_id(info, url)) or (plat == "youtube" and "live_chat" in subs),
@@ -489,7 +517,7 @@ class Job:
             self.status = "cancelled"
         except Exception as e:  # noqa: BLE001 - surface any failure to the UI
             self.status = "cancelled" if self.cancel.is_set() else "error"
-            self.error = str(e)
+            self.error = friendly_error(str(e), self.url)
 
     def _run_vod(self):
         o = self.opts
@@ -520,8 +548,9 @@ class Job:
                 video_file = self._download_video(base_path, start, end)
             if self.cancel.is_set():
                 return
-            if video_file and video_file.endswith(".mp4") and not o.get("audio_only"):
-                self._align(video_file)
+            if video_file and not o.get("audio_only"):
+                for f in [f for f in self.files if f.endswith(".mp4")]:
+                    self._align(f)
             if self.cancel.is_set():
                 return
             # A cut without re-encoding starts on a keyframe, slightly before the chosen start: chat,
@@ -554,9 +583,10 @@ class Job:
         # A section of a video up to an hour long is quicker to get whole this way and cut here than to
         # stream through ffmpeg (which runs at about 2x real time).
         cut_here = youtube and trimmed and 0 < (self.info.get("duration") or 0) <= 3600
+        multi = (self.info.get("count") or 1) > 1
         cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--newline", "--progress",
                "-N", str(SETTINGS["fragments"]), *(["-f", "ba/b"] if audio_only else ["-f", self._format(), *self._sort()]),
-               "-o", base_path + (".full" if cut_here else "") + ".%(ext)s",
+               "-o", base_path + (".full" if cut_here else "") + (" (%(playlist_index)s)" if multi else "") + ".%(ext)s",
                "--progress-template",
                "download:@@P %(progress.downloaded_bytes)s|%(progress.total_bytes)s|"
                "%(progress.total_bytes_estimate)s|%(progress._speed_str)s|%(progress._eta_str)s",
@@ -605,6 +635,9 @@ class Job:
             self.stage = "Downloading audio" if self.opts.get("audio_only") else "Downloading video"
         if final and cut_here:
             final = self._cut(final, base_path, start, end)
+        if multi:
+            self.files += [f for f in self.finals if os.path.exists(f)]
+            return self.files[-1] if self.files else None
         if final:
             self.files.append(final)
         return final
@@ -652,7 +685,7 @@ class Job:
             # Trimmed sections are fetched by ffmpeg, which reports no progress: show size + speed.
             threading.Thread(target=self._watch_size, args=(base_path, self.proc, (end or self.info.get("duration") or 0) - (start or 0)),
                              daemon=True).start()
-        tail, final = [], None
+        tail, final, self.finals = [], None, []
         for line in self.proc.stdout:
             line = line.rstrip()
             m = PROG_RE.match(line)
@@ -666,6 +699,7 @@ class Job:
                 self.detail = f"{speed.strip()}  ETA {eta.strip()}"
             elif line.startswith("@@F "):
                 final = line[4:]
+                self.finals.append(final)
             else:
                 tail = (tail + [line])[-20:]
                 if "[Merger]" in line or "[ExtractAudio]" in line or "[FixupM3u8]" in line:
