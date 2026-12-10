@@ -181,6 +181,12 @@
   .catb { position:absolute; top:0; bottom:0; display:flex; align-items:center; padding-left:6px; font-size:10px; font-weight:700; color:#0b0b10;
     white-space:nowrap; overflow:hidden; border-right:2px solid var(--s1); }
   .mutb { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,#f8717166 0 4px,transparent 4px 8px); border-left:1px solid var(--err); border-right:1px solid var(--err); }
+  .tlload { position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center; gap:10px; pointer-events:none;
+    color:var(--dim); font-size:12px; font-weight:600; background:linear-gradient(90deg,transparent 0,#9b5cff14 40%,#9b5cff26 50%,#9b5cff14 60%,transparent 100%) 0 0/200% 100%;
+    animation:tlshimmer 1.6s linear infinite; }
+  .tlload i { width:14px; height:14px; border-radius:50%; border:2px solid #9b5cff55; border-top-color:var(--accent); animation:tlspin .8s linear infinite; }
+  @keyframes tlshimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
+  @keyframes tlspin { to { transform:rotate(360deg); } }
   .tlmark { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:#fff; z-index:2; pointer-events:none; box-shadow:0 0 6px #000; }
   .tlcur { position:absolute; top:0; width:1px; background:#ffffffa0; pointer-events:none; z-index:6; display:none; }
   .tltip { position:absolute; z-index:7; transform:translateX(-50%); top:calc(100% + 4px); width:280px; padding:8px 10px; border-radius:10px; background:#0c0c10f2;
@@ -410,7 +416,7 @@
         </div>
         <div class="tlw" id="tlw">
           <div class="lane"><span class="nm">Chat</span><div class="trim hidden" id="trim"><svg id="trimGraph" viewBox="0 0 100 40" preserveAspectRatio="none"></svg>
-            <div class="sel full" id="trimSel"></div><div class="hd" id="trimA"></div><div class="hd" id="trimZ"></div><div id="spikes"></div><div class="tlmark hidden" id="tlMark"></div></div></div>
+            <div class="sel full" id="trimSel"></div><div class="hd" id="trimA"></div><div class="hd" id="trimZ"></div><div id="spikes"></div><div class="tlmark hidden" id="tlMark"></div><div class="tlload hidden" id="tlLoad"><i></i><span id="tlLoadTxt">Reading chat activity…</span></div></div></div>
           <div class="lane hidden" data-l="clips"><span class="nm">Clips</span><div class="ltr" id="clipTr"></div></div>
           <div class="lane hidden" data-l="chatters"><span class="nm">Chatters</span><div class="ltr"><svg id="chattersSvg" viewBox="0 0 100 20" preserveAspectRatio="none"></svg></div></div>
           <div class="lane hidden" data-l="cats"><span class="nm">Category</span><div class="ltr" id="catTr"></div></div>
@@ -905,7 +911,7 @@ $('#dlBtn').onclick = async () => {
 };
 
 /* ---------- trim timeline (with chat activity for Twitch VODs and YouTube stream replays) ---------- */
-let trimDur = 0, trimDrag = null;
+let trimDur = 0, trimDrag = null, trimLoadTimer = null;
 function trimSetup(i) {
   trimDur = i && !i.is_live ? i.duration || 0 : 0;
   $('#trim').classList.toggle('hidden', !trimDur);
@@ -915,12 +921,25 @@ function trimSetup(i) {
   $('#trimHint').textContent = trimDur ? 'Drag across the bar or its handles to pick a section, or type exact times.' : 'Leave empty for the whole video. Times are h:mm:ss.';
   trimDraw();
   act = null; actPick = null; chatReq++; actRender();
+  clearInterval(trimLoadTimer); $('#tlLoad').classList.add('hidden');
   $('#tlMark').classList.add('hidden'); $('#achatAt').textContent = '—'; $('#achatN').textContent = '';
   $('#amsgs').innerHTML = '<div class="empty">Pick a spike or clip, or click the graph, to see what chat was saying.</div>';
   if (trimDur && (i.platform === 'twitch' || i.platform === 'youtube') && i.chat) {
     const url = i.url;
     $('#tlw').classList.add('act');
-    api('/api/chat/activity', {url}).then(a => {
+    // Sampling chat across a long VOD takes ~10-15 s: after a moment, say the graph is on its way.
+    const t0 = Date.now();
+    clearInterval(trimLoadTimer);
+    trimLoadTimer = setInterval(() => {
+      if (!current || current.url !== url) { clearInterval(trimLoadTimer); return; }
+      const s = (Date.now() - t0) / 1000;
+      if (s < 2.5) return;
+      $('#tlLoad').classList.remove('hidden');
+      $('#tlLoadTxt').textContent = i.platform === 'twitch'
+        ? `Reading chat across the VOD to draw the graph and find spikes… ${Math.round(s)}s` : `Reading chat to draw the graph… ${Math.round(s)}s`;
+    }, 500);
+    const done = () => { if (current && current.url === url) { clearInterval(trimLoadTimer); $('#tlLoad').classList.add('hidden'); } };
+    api('/api/chat/activity', {url}).finally(done).then(a => {
       if (!current || current.url !== url || !a.per_minute?.length) return;
       const v = a.per_minute, max = Math.max(...v, 1), n = v.length;
       const pts = v.map((x, k) => `${(k + 0.5) / n * 100},${40 - x / max * 34}`).join(' L');
