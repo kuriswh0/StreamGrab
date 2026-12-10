@@ -165,7 +165,7 @@ def _sample(node):
     return [c.get("displayName") or c.get("login") or "(deleted)", node["message"].get("userColor") or "", _plain(node)[:120]]
 
 
-def twitch_activity(video_id, duration, bins=120, workers=8):
+def twitch_activity(video_id, duration, bins=120, workers=24):
     """Rough chat activity across a Twitch VOD (messages per minute in `bins` slots).
 
     Fetches one comments page at the start of each slot (a page holds the next few dozen messages),
@@ -258,11 +258,12 @@ def _median(xs):
     return xs[len(xs) // 2] if xs else 0
 
 
-def find_spikes(video_id, act, clips, stream_title="", limit=12, workers=8):
+def find_spikes(video_id, act, clips, stream_title="", login="", limit=12, workers=16, refine_chat=True):
     """Moments when chat got much busier than usual, or several clips were made close together.
 
-    Found on the activity graph, then pinned down by sampling the chat inside each one; labelled with
-    the title of its most-watched clip, or else what chat was spamming."""
+    Found on the activity graph. A spike with two or more clips takes its time from them; the others are
+    pinned down by sampling the chat inside their slot (refine_chat; without it they sit mid-slot, which
+    is instant). Labelled with the title of the most-watched renamed clip, or else what chat spammed."""
     r, step, n = act["per_minute"], act["step"], len(act["per_minute"])
     if n < 8:
         return []
@@ -284,11 +285,16 @@ def find_spikes(video_id, act, clips, stream_title="", limit=12, workers=8):
             keep.append(i)
     keep = sorted(keep[:limit])
 
+    def clips_near(t):
+        return [c for c in clips if abs(c["t"] + c["length"] / 2 - t) < max(150, step)]
+
     def refine(i):
         lo = i * step
         best, texts = (0.0, lo + step / 2), []
-        for k in range(6):
-            off = lo + step * k / 6
+        if not refine_chat or len(clips_near(lo + step / 2)) >= 2:
+            return best[1], [m[2] for m in (act.get("samples") or [[]] * n)[i]]
+        for k in range(3):
+            off = lo + step * k / 3
             try:
                 edges = _comments_page(video_id, offset=off).get("edges") or []
             except Exception:  # noqa: BLE001
@@ -309,7 +315,7 @@ def find_spikes(video_id, act, clips, stream_title="", limit=12, workers=8):
     stock = {title for title, k in seen.items() if k >= 3} | ({stream_title} if stream_title else set())
     spikes = []
     for i, (t, texts) in zip(keep, refined):
-        near = [c for c in clips if abs(c["t"] + c["length"] / 2 - t) < max(150, step)]
+        near = clips_near(t)
         if near:  # clips start before the moment they catch; their middle is a better guess
             t = _median([c["t"] + c["length"] / 2 for c in near]) if len(near) >= 2 else t
         counts = {}
@@ -319,7 +325,9 @@ def find_spikes(video_id, act, clips, stream_title="", limit=12, workers=8):
                 counts[x.lower()] = counts.get(x.lower(), (0, x))[0] + 1, x
         spam = max(counts.values(), default=(0, ""))
         # A clip keeps the stream's title unless whoever made it renamed it; only renamed ones say anything.
-        top = max((c for c in near if c["title"] and c["title"] not in stock), key=lambda c: c["views"], default=None)
+        # Clip bots name theirs "<channel>: Viewer signal: +833 viewers" and the like.
+        top = max((c for c in near if c["title"] and c["title"] not in stock
+                   and not (login and c["title"].lower().startswith(login.lower() + ":"))), key=lambda c: c["views"], default=None)
         title = top["title"] if top and top["title"] else f'Chat: "{spam[1]}" ×{spam[0]}' if spam[0] >= 3 else "Chat spike"
         why = f"Chat {cands[i]:.0f}× busier than usual" + (f" · {len(near)} clip{'s' if len(near) > 1 else ''}" if near else "")
         spikes.append({"t": round(t, 1), "title": title, "why": why, "score": round(cands[i], 1), "clips": len(near)})

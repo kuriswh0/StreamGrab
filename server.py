@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 import compat  # first: patches subprocess on Windows
+from concurrent.futures import ThreadPoolExecutor
 
 # The self-contained Mac app's ffmpeg is built with OpenSSL but has no certificate list, so it can't open
 # https streams (chat style preview frames, trimmed YouTube downloads). Point it at the one macOS ships.
@@ -312,6 +313,49 @@ def preview_sample(url, at):
 
 _STREAM_URLS, _FRAMES = {}, {}
 _ACTIVITY = {}  # Twitch VOD id or "yt:<id>" -> chat activity for the trim timeline
+
+
+def _activity_file(vod):
+    return compat.cache_dir("activity", f"{vod}.json")
+
+
+def _save_activity(vod, act, info):
+    """Finished VODs don't change, so their activity is kept on disk: opening one again is instant."""
+    if info.get("is_live") or not act.get("refined"):
+        return
+    try:
+        os.makedirs(os.path.dirname(_activity_file(vod)), exist_ok=True)
+        with open(_activity_file(vod), "w", encoding="utf-8") as f:
+            json.dump({**act, "_v": 2}, f)
+    except OSError:
+        pass
+
+
+def _twitch_activity(vod, info):
+    """The chat graph, plus clips, categories, muted sections and rough spikes (all in one go: the
+    clip lookup runs while the chat is sampled)."""
+    if vod in _ACTIVITY:
+        return _ACTIVITY[vod]
+    if not info.get("is_live"):
+        try:
+            with open(_activity_file(vod), encoding="utf-8") as f:
+                cached = json.load(f)
+            if cached.get("_v") == 2:
+                _ACTIVITY[vod] = cached
+                return cached
+        except (OSError, ValueError):
+            pass
+    with ThreadPoolExecutor(2) as pool:
+        extras = pool.submit(chat.twitch_vod_extras, vod, info.get("login") or "")
+        act = chat.twitch_activity(vod, info["duration"])
+        try:
+            act.update(extras.result())
+            act["spikes"] = chat.find_spikes(vod, act, act["clips"], info.get("title") or "", info.get("login") or "",
+                                           refine_chat=False)
+        except Exception:  # noqa: BLE001 - the graph works without them
+            pass
+    _ACTIVITY[vod] = act
+    return act
 POSTER_FRACTIONS = (0.1, 0.3, 0.5, 0.7, 0.9)  # the 5 preview frames the refresh button cycles through
 
 
@@ -1280,16 +1324,14 @@ class Handler(BaseHTTPRequestHandler):
                 vod = twitch_vod_id({"extractor_key": info["kind"], "id": info["id"]}, info.get("url") or body["url"])
                 if not vod:
                     return self._send(200, {"per_minute": []})
-                if vod not in _ACTIVITY:
-                    _ACTIVITY[vod] = chat.twitch_activity(vod, info["duration"])
-                if body.get("extras"):
-                    # Clips, categories, muted sections and spikes: asked for after the graph is drawn.
-                    act = _ACTIVITY[vod]
-                    if "spikes" not in act:
-                        act.update(chat.twitch_vod_extras(vod, info.get("login") or ""))
-                        act["spikes"] = chat.find_spikes(vod, act, act["clips"], info.get("title") or "")
-                    return self._send(200, act)
-                return self._send(200, _ACTIVITY[vod])
+                act = _twitch_activity(vod, info)
+                if body.get("extras") and not act.get("refined"):
+                    # Second pass, asked for once the graph is drawn: pin down spikes that have no clips
+                    # to place them, by sampling the chat around them.
+                    act["spikes"] = chat.find_spikes(vod, act, act.get("clips") or [], info.get("title") or "", info.get("login") or "")
+                    act["refined"] = True
+                    _save_activity(vod, act, info)
+                return self._send(200, act)
             if path == "/api/chat/at":
                 info = get_info(body["url"].strip())
                 vod = twitch_vod_id({"extractor_key": info["kind"], "id": info["id"]}, info.get("url") or body["url"])

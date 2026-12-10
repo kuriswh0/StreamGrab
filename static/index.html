@@ -928,12 +928,13 @@ function trimSetup(i) {
       $('#trimHint').textContent = 'The graph shows how busy chat was. Drag across it to pick a section, or type exact times.';
       $('#chatCount').classList.remove('hidden'); $('#chatCount b').textContent = Math.round(max).toLocaleString();
       act = {...a, url}; actRender();
-      if (i.platform !== 'twitch') return;
-      $('#trimHint').textContent = 'Finding clips and spikes…';
-      return api('/api/chat/activity', {url, extras: true}).then(x => {
+      if (i.platform !== 'twitch' || !a.spikes) return;
+      $('#trimHint').textContent = 'Orange marks are spikes, blue dots are clips. Click one, or drag across the graph to pick a section.';
+      // Spikes without clips to place them start mid-way through their stretch of the graph; a second
+      // pass samples the chat there to pin them down (quick, and the list just updates).
+      if (!a.refined) return api('/api/chat/activity', {url, extras: true}).then(x => {
         if (!current || current.url !== url) return;
         act = {...x, url}; actRender();
-        $('#trimHint').textContent = 'Orange marks are spikes, blue dots are clips. Click one, or drag across the graph to pick a section.';
       });
     }).catch(() => { if (current && current.url === i.url) $('#trimHint').textContent = 'Drag across the bar to pick a section, or type exact times.'; });
   } else $('#tlw').classList.remove('act');
