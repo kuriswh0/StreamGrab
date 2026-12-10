@@ -204,7 +204,9 @@ def get_info(url):
         "platform": plat,
         "kind": info.get("extractor_key"),
         "title": clean_title(info),
-        "channel": info.get("uploader") or info.get("channel") or "",
+        # A Twitch clip's "uploader" is whoever clipped it; it belongs with the streamer's videos.
+        "channel": (info.get("channel") if (info.get("extractor_key") or "") == "TwitchClips" else None)
+                   or info.get("uploader") or info.get("channel") or "",
         "duration": info.get("duration") or sum(e.get("duration") or 0 for e in entries),
         "upload_date": info.get("upload_date") or "",
         "thumbnail": info.get("thumbnail") or (entries[0].get("thumbnail") if entries else "") or "",
@@ -1280,7 +1282,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"per_minute": []})
                 if vod not in _ACTIVITY:
                     _ACTIVITY[vod] = chat.twitch_activity(vod, info["duration"])
+                if body.get("extras"):
+                    # Clips, categories, muted sections and spikes: asked for after the graph is drawn.
+                    act = _ACTIVITY[vod]
+                    if "spikes" not in act:
+                        act.update(chat.twitch_vod_extras(vod, info.get("login") or ""))
+                        act["spikes"] = chat.find_spikes(vod, act, act["clips"], info.get("title") or "")
+                    return self._send(200, act)
                 return self._send(200, _ACTIVITY[vod])
+            if path == "/api/chat/at":
+                info = get_info(body["url"].strip())
+                vod = twitch_vod_id({"extractor_key": info["kind"], "id": info["id"]}, info.get("url") or body["url"])
+                if not vod:
+                    return self._send(200, {"messages": []})
+                return self._send(200, {"messages": chat.twitch_chat_at(vod, float(body.get("t") or 0))})
             if path == "/api/disk":
                 try:
                     d = os.path.expanduser(SETTINGS["output_dir"])  # a "~/..." path must not become ./~

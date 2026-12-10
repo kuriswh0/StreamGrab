@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StreamGrab: Stream activity mockup</title>
+<style>
+  :root {
+    --bg:#09090c; --s1:#111116; --s2:#17171d; --s3:#1e1e26; --line:#26262f; --line2:#33333d;
+    --text:#ededf2; --dim:#8b8b99; --dim2:#5f5f6b;
+    --accent:#9b5cff; --accent2:#7c3aed; --glow:rgba(155,92,255,.18);
+    --ok:#34d399; --err:#f87171; --warn:#fbbf24; --clip:#38bdf8; --spike:#fb923c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#050507; color:var(--text); font:13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
+  .stage { padding:22px 20px 40px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .desc { max-width:1320px; width:100%; color:var(--dim); }
+  .desc h3 { color:var(--text); margin:0 0 4px; font-size:16px; }
+  .desc ul { margin:6px 0 0; padding-left:18px; } .desc li { margin:2px 0; }
+  .desc b { color:var(--text); }
+
+  .win { width:1320px; height:900px; flex-shrink:0; background:var(--bg); border:1px solid #2a2a33; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 30px 80px #000a; }
+  .titlebar { height:34px; flex-shrink:0; display:flex; align-items:center; gap:8px; padding:0 14px; background:var(--s1); border-bottom:1px solid var(--line); }
+  .titlebar i { width:12px; height:12px; border-radius:50%; display:block; }
+  .titlebar i:nth-child(1){background:#ff5f57}.titlebar i:nth-child(2){background:#febc2e}.titlebar i:nth-child(3){background:#28c840}
+  .titlebar span { flex:1; text-align:center; color:var(--dim); font-size:12px; font-weight:600; margin-right:52px; }
+  .app { flex:1; display:grid; grid-template-columns:210px minmax(0,1fr) 300px; min-height:0; }
+
+  .side { background:var(--s1); border-right:1px solid var(--line); padding:14px 10px; display:flex; flex-direction:column; gap:2px; }
+  .logo { font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px; padding:2px 8px 14px; }
+  .logo .mark { width:24px; height:24px; border-radius:7px; background:linear-gradient(135deg,#a970ff,#6d28d9); display:grid; place-items:center; font-size:12px; }
+  .logo em { font-style:normal; color:var(--accent); }
+  .nav { display:flex; gap:10px; align-items:center; padding:8px 10px; border-radius:8px; color:var(--dim); font-weight:600; }
+  .nav.on { background:var(--s3); color:var(--text); } .nav .i { width:16px; text-align:center; }
+
+  .main { display:flex; flex-direction:column; min-height:0; }
+  .vhead { padding:16px 22px 6px; } .vhead h1 { margin:0; font-size:20px; }
+  .vbody { flex:1; overflow:auto; padding:8px 22px 18px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--s2); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .input { background:var(--s1); border:1px solid var(--line2); border-radius:10px; padding:10px 12px; color:var(--text); }
+  .info { display:flex; gap:14px; align-items:center; }
+  .thumb { width:150px; aspect-ratio:16/9; border-radius:8px; background:linear-gradient(135deg,#1d2a44,#3b1d5a); position:relative; flex-shrink:0; }
+  .thumb span { position:absolute; right:5px; bottom:5px; background:#000c; font-size:11px; font-weight:700; padding:0 5px; border-radius:4px; }
+  .pill { font-size:10px; font-weight:800; padding:2px 7px; border-radius:20px; text-transform:uppercase; letter-spacing:.3px; background:var(--accent); color:#fff; }
+  .dim { color:var(--dim); } .sm { font-size:12px; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .grow { flex:1; min-width:0; }
+  .lbl { font-size:11px; font-weight:700; color:var(--dim); text-transform:uppercase; letter-spacing:.6px; }
+  .link { color:#c4a2ff; font-weight:600; cursor:pointer; font-size:12px; }
+  .btn { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:7px 12px; font:inherit; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .btn.sec { background:var(--s3); border:1px solid var(--line2); color:var(--text); }
+  .btn.sm { padding:4px 9px; font-size:11.5px; border-radius:7px; }
+  .btn.lg { padding:11px 22px; font-size:14px; border-radius:10px; box-shadow:0 6px 20px var(--glow); }
+  .tog { display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:12px; color:var(--dim); }
+  .switch { width:30px; height:18px; border-radius:20px; background:var(--line2); position:relative; flex-shrink:0; transition:.15s; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:12px; height:12px; border-radius:50%; background:#fff; transition:.15s; }
+  .switch.on { background:var(--accent); } .switch.on::after { left:15px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:20px; border:1px solid var(--line2); background:var(--s1); color:var(--dim); font-weight:600; font-size:11.5px; cursor:pointer; user-select:none; }
+  .chip i { width:8px; height:8px; border-radius:2px; display:block; }
+  .chip.on { color:var(--text); border-color:#ffffff30; }
+  .chip:not(.on) i { opacity:.3; }
+
+  /* timeline */
+  .tl { position:relative; margin-top:10px; user-select:none; }
+  .lane { position:relative; display:grid; grid-template-columns:92px 1fr; align-items:center; }
+  .lane .nm { font-size:11px; color:var(--dim); font-weight:600; padding-right:8px; text-align:right; }
+  .lane .tr { position:relative; height:100%; }
+  .lane.main .tr { height:70px; background:var(--s1); border:1px solid var(--line2); border-radius:9px; overflow:hidden; cursor:crosshair; }
+  .lane.sub { margin-top:4px; } .lane.sub .tr { height:20px; background:var(--s1); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .lane svg { position:absolute; inset:0; width:100%; height:100%; }
+  .sel { position:absolute; top:0; bottom:0; background:#9b5cff26; border-left:3px solid var(--accent); border-right:3px solid var(--accent); pointer-events:none; }
+  .sel::before, .sel::after { content:""; position:absolute; top:50%; width:6px; height:18px; margin-top:-9px; border-radius:3px; background:#fff; box-shadow:0 1px 4px #0008; }
+  .sel::before { left:-5px; } .sel::after { right:-5px; }
+  .spk { position:absolute; top:3px; transform:translateX(-50%); font-size:10px; color:#111; background:var(--spike); border-radius:9px; padding:0 5px; font-weight:800; line-height:15px; cursor:pointer; pointer-events:auto; z-index:3; box-shadow:0 1px 4px #0009; }
+  .spk.on { outline:2px solid #fff; }
+  .cdot { position:absolute; top:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--clip); box-shadow:0 0 0 2px var(--s1); cursor:pointer; }
+  .cat { position:absolute; top:0; bottom:0; display:flex; align-items:center; padding-left:6px; font-size:10px; font-weight:700; color:#0b0b10; white-space:nowrap; overflow:hidden; border-right:2px solid var(--s1); }
+  .mute { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,#f8717166 0 4px,transparent 4px 8px); border-left:1px solid var(--err); border-right:1px solid var(--err); }
+  .ticks { position:relative; height:14px; font-size:10px; color:var(--dim); font-variant-numeric:tabular-nums; margin:3px 0 0 92px; }
+  .ticks span { position:absolute; transform:translateX(-50%); }
+  .cursor { position:absolute; top:0; bottom:16px; width:1px; background:#ffffffb0; pointer-events:none; display:none; z-index:4; }
+  .tip { position:absolute; z-index:5; top:-6px; transform:translate(-50%,-100%); background:#0c0c10f2; border:1px solid var(--line2); border-radius:10px; padding:8px 10px; width:270px; pointer-events:none; display:none; box-shadow:0 10px 30px #000a; }
+  .tip .t { font-weight:800; font-variant-numeric:tabular-nums; }
+  .tip .m { font-size:11.5px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#d6d6de; }
+  .tip .m b { font-weight:700; }
+  .trimrow { display:flex; align-items:center; gap:8px; margin-top:12px; }
+  .trimrow .input { width:92px; padding:5px 8px; text-align:center; font-variant-numeric:tabular-nums; }
+
+  /* activity list + chat */
+  .split { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:12px; min-height:300px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-4px -16px 0; padding:0 12px; }
+  .tabs span { padding:8px 10px; font-weight:700; font-size:12px; color:var(--dim); cursor:pointer; border-bottom:2px solid transparent; }
+  .tabs span.on { color:var(--text); border-color:var(--accent); }
+  .tabs em { font-style:normal; color:var(--dim2); font-weight:600; margin-left:4px; }
+  .list { margin:0 -16px -14px; max-height:300px; overflow:auto; }
+  .it { display:flex; gap:10px; align-items:center; padding:9px 16px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .it:hover { background:var(--s3); } .it.on { background:#9b5cff14; box-shadow:inset 3px 0 var(--accent); }
+  .it .ts { font-variant-numeric:tabular-nums; font-weight:800; width:58px; font-size:12px; }
+  .it .what { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .it .why { font-size:11.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .it .acts { display:flex; gap:5px; opacity:.0; } .it:hover .acts, .it.on .acts { opacity:1; }
+  .it .cth { width:64px; aspect-ratio:16/9; border-radius:5px; background:linear-gradient(135deg,#183049,#3d2160); position:relative; flex-shrink:0; }
+  .it .cth span { position:absolute; right:2px; bottom:2px; background:#000c; font-size:9px; padding:0 3px; border-radius:3px; font-weight:700; }
+  .tag { font-size:10px; font-weight:800; padding:1px 6px; border-radius:8px; background:#fb923c2a; color:var(--spike); }
+  .chat { display:flex; flex-direction:column; }
+  .chat .msgs { flex:1; margin:8px -16px -14px; padding:4px 0; overflow:auto; max-height:290px; font-size:12.5px; }
+  .chat .m { padding:2px 16px; } .chat .m .tm { color:var(--dim2); font-size:11px; margin-right:6px; font-variant-numeric:tabular-nums; }
+
+  .actbar { border-top:1px solid var(--line); padding:12px 22px; display:flex; align-items:center; gap:12px; background:var(--s1); }
+  .actbar .sum b { display:block; } .actbar .sum span { color:var(--dim); font-size:12px; }
+
+  .queue { background:var(--s1); border-left:1px solid var(--line); padding:16px; }
+  .queue h3 { margin:0 0 12px; font-size:14px; }
+  .empty { text-align:center; color:var(--dim); margin-top:60px; }
+  .note { position:absolute; background:var(--warn); color:#1a1300; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; box-shadow:0 4px 14px #0008; z-index:9; white-space:nowrap; }
+  .note::before { content:"✎ "; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="desc">
+    <h3>Mockup: stream activity for Twitch VODs (Download page)</h3>
+    Like Twitch's new Stream Activity view, but for any public VOD (Twitch shows theirs to the streamer and editors only). Hover the timeline, click spikes, clips and list rows, and try <b>Expanded view</b> and the filters.
+    <ul>
+      <li><b>Timeline:</b> the chat graph that's already there, plus <b>spikes</b> (orange: chat jumping well above normal, or several clips made close together) and a dot for every <b>clip</b> viewers made from this VOD.</li>
+      <li><b>Expanded view</b> adds lanes for <b>chatters</b> (different people chatting), <b>clips</b>, <b>categories</b> (game changes) and <b>muted sections</b>. Hovering shows what chat was saying at that moment.</li>
+      <li><b>Activity list:</b> spikes, clips and category changes. Clicking one moves the playhead there and shows the chat. <b>Use as section</b> sets the trim range around it (spike: 30 s before to 30 s after; clip: the clip's exact range), ready to download with chat.</li>
+      <li><b>Not possible:</b> viewer counts, follows, subs and stream markers. Twitch only shares those with the streamer, so they're left out.</li>
+    </ul>
+  </div>
+
+  <div class="win">
+    <div class="titlebar"><i></i><i></i><i></i><span>StreamGrab</span></div>
+    <div class="app">
+      <aside class="side">
+        <div class="logo"><div class="mark">▼</div><span>Stream<em>Grab</em></span></div>
+        <div class="nav on"><span class="i">⬇︎</span>Download</div>
+        <div class="nav"><span class="i">♪</span>YouTube to MP3</div>
+        <div class="nav"><span class="i">◎</span>Social videos</div>
+        <div class="nav"><span class="i">▦</span>Browse channel</div>
+        <div class="nav"><span class="i">●</span>Live</div>
+        <div class="nav"><span class="i">♫</span>Convert audio</div>
+        <div class="nav"><span class="i">✎</span>Chat style</div>
+      </aside>
+
+      <div class="main">
+        <div class="vhead"><h1>Download</h1></div>
+        <div class="vbody">
+          <div class="input">https://www.twitch.tv/videos/2949636498</div>
+          <div class="card info">
+            <div class="thumb"><span>9:27:23</span></div>
+            <div class="grow">
+              <div style="font-weight:700;font-size:15px">PGL Major Singapore 2026 - Stage 3 - Round 4</div>
+              <div class="dim sm" style="margin-top:3px"><span class="pill">Twitch</span>&nbsp; fl0m · Dec 5, 2026 · 119,693 views</div>
+              <div class="sm" style="margin-top:6px;color:#d6d6de"><b id="sumSp">9</b> spikes · <b id="sumCl">15</b> clips · <b>2</b> categories · <b>1</b> muted section</div>
+            </div>
+          </div>
+
+          <div class="card" style="position:relative">
+            <div class="row">
+              <span class="lbl grow">Section &amp; activity</span>
+              <span class="dim sm" id="selLen">Whole video</span>
+              <a class="link" id="whole">Whole video</a>
+              <label class="tog" id="expTog"><span class="switch" id="expSw"></span>Expanded view</label>
+            </div>
+            <div class="chips hidden" id="filters" style="margin-top:10px">
+              <span class="chip on" data-l="chatters"><i style="background:#a78bfa"></i>Chatters</span>
+              <span class="chip on" data-l="clips"><i style="background:var(--clip)"></i>Clips</span>
+              <span class="chip on" data-l="cats"><i style="background:#34d399"></i>Categories</span>
+              <span class="chip on" data-l="muted"><i style="background:var(--err)"></i>Muted sections</span>
+            </div>
+            <div class="tl" id="tl">
+              <div class="lane main"><span class="nm">Chat</span><div class="tr" id="mainTr"><svg id="chatSvg" viewBox="0 0 1000 70" preserveAspectRatio="none"></svg><div class="sel" id="sel"></div></div></div>
+              <div class="lane sub" id="clipRow"><span class="nm">Clips</span><div class="tr" id="clipTr"></div></div>
+              <div class="lane sub hidden xp" data-l="chatters"><span class="nm">Chatters</span><div class="tr"><svg id="chattersSvg" viewBox="0 0 1000 20" preserveAspectRatio="none"></svg></div></div>
+              <div class="lane sub hidden xp" data-l="cats"><span class="nm">Category</span><div class="tr" id="catTr"></div></div>
+              <div class="lane sub hidden xp" data-l="muted"><span class="nm">Muted</span><div class="tr" id="muteTr"></div></div>
+              <div class="ticks" id="ticks"></div>
+              <div class="cursor" id="cursor"></div>
+              <div class="tip" id="tip"></div>
+            </div>
+            <div class="trimrow"><span class="dim sm">From</span><span class="input" id="from">0:00:00</span><span class="dim sm">to</span><span class="input" id="to">end</span>
+              <span class="grow"></span><span class="dim sm">Drag on the graph, or pick a spike or clip below.</span></div>
+          </div>
+
+          <div class="split">
+            <div class="card">
+              <div class="tabs" id="tabs"><span class="on" data-t="spikes">Spikes<em id="nSp"></em></span><span data-t="clips">Clips<em id="nCl"></em></span><span data-t="cats">Categories<em>2</em></span></div>
+              <div class="list" id="list"></div>
+            </div>
+            <div class="card chat">
+              <div class="row"><span class="lbl grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chat at <span id="chatAt" style="color:var(--text)">—</span></span><span class="dim sm" id="chatRate"></span></div>
+              <div class="msgs" id="msgs"><div class="dim sm" style="padding:30px 16px;text-align:center">Pick a spike or clip, or click the timeline, to see what chat was saying.</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="actbar">
+          <div class="sum grow"><b id="dlSum">Whole video · 9:27:23</b><span id="dlSub">Video 1080p60 · chat as JSON, TXT and HTML replay</span></div>
+          <button class="btn lg">⬇︎ Download</button>
+        </div>
+      </div>
+
+      <aside class="queue"><h3>Queue</h3><div class="empty">⬇︎<br>Nothing downloading right now.</div></aside>
+    </div>
+  </div>
+</div>
+
+<script>
+const D = 34043, BINS = 240;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const fmt = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const $ = s => document.querySelector(s);
+
+// fake data shaped like a long esports co-stream: busy match blocks, quiet breaks, a few big moments
+const spikeAt = [2210, 5140, 9030, 13420, 18610, 22980, 28240, 32112, 33690];
+const spikeWhy = ['Chat 4× busier than usual', 'Chat 6× busier · 2 clips', 'Chat 3× busier', 'Chat 5× busier · 3 clips',
+  'Chat 4× busier · 1 clip', 'Chat 7× busier · 4 clips', 'Chat 3× busier · 1 clip', 'Chat 8× busier · 5 clips', 'Chat 5× busier · 2 clips'];
+const spikeTitle = ['Round 1 starts', 'Clutch 1v3', 'Break ends', 'Overtime', 'Ace', 'Map 2 win', 'Pause drama', '"KARRIGOAT" 2v5', 'Match point'];
+const rate = [];
+for (let i = 0; i < BINS; i++) {
+  const t = (i + .5) / BINS * D;
+  let v = 90 + 60 * Math.sin(t / 2600) + 40 * rnd();
+  if (t > 15000 && t < 17000) v *= .35;  // break
+  spikeAt.forEach((s, k) => { v += (180 + k * 35) * Math.exp(-((t - s) ** 2) / (2 * 260 ** 2)); });
+  rate.push(Math.max(8, v));
+}
+const chatters = rate.map(r => r * (.45 + .1 * rnd()));
+const clips = [[1990,'first blood lol',41],[2230,'chat goes insane',88],[5120,'1v3 CLUTCH',512],[5170,'1v3 angle 2',97],[9050,'back from break',23],
+  [13400,'OT round 30',140],[13460,'fl0m reacts to OT',77],[13480,'the whiff',61],[18620,'ACE',388],[22950,'map 2 win',201],[22990,'crowd shot',64],
+  [23010,'handshake',35],[23030,'map 2 recap',58],[32112,'KARRIGOAT',249],[32991,'2v5 KARRIGOAT',63]];
+const cats = [[0, 30500, 'Counter-Strike', '#34d399'], [30500, D, 'Just Chatting', '#fbbf24']];
+const muted = [[15600, 16380]];
+const names = ['kyro_','nate4k','zipzap','moonbeam','ferret_','grumbo','lilac','pxl','tachyon','bigcheese','oatmilk','v4ult','jinxed','soda','orbit'];
+const lines = ['NO WAY','KARRIGOAT','clip it','that angle 💀','OMEGALUL','he is HIM','GG','LETS GOOO','chat is this real','replay replay',
+  'insane util','W','fl0m called it','how did that hit','monkaS','PogChamp','unreal','this crowd'];
+const cols = ['#ff7a7a','#7ab8ff','#7affb0','#ffd27a','#d07aff','#7affef','#ff9ad5'];
+
+const W = 1000;
+function area(svg, data, h, color) {
+  const mx = Math.max(...data);
+  const pts = data.map((v, i) => `${(i + .5) / data.length * W},${h - v / mx * (h - 6)}`).join(' ');
+  svg.innerHTML = `<polygon points="0,${h} ${pts} ${W},${h}" fill="${color}" fill-opacity=".28"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+}
+area($('#chatSvg'), rate, 70, '#9b5cff');
+area($('#chattersSvg'), chatters, 20, '#a78bfa');
+
+const pct = t => t / D * 100 + '%';
+const mainTr = $('#mainTr');
+spikeAt.forEach((t, k) => mainTr.insertAdjacentHTML('beforeend', `<span class="spk" data-k="${k}" style="left:${pct(t)}" title="${spikeWhy[k]}">▲</span>`));
+clips.forEach(([t, , v], k) => $('#clipTr').insertAdjacentHTML('beforeend', `<span class="cdot" data-c="${k}" style="left:${pct(t)};${v > 200 ? 'width:11px;height:11px;margin:-5.5px 0 0 -5.5px' : ''}" title="${clips[k][1]}"></span>`));
+cats.forEach(([a, b, n, c]) => $('#catTr').insertAdjacentHTML('beforeend', `<div class="cat" style="left:${pct(a)};width:${(b - a) / D * 100}%;background:${c}">${n}</div>`));
+muted.forEach(([a, b]) => $('#muteTr').insertAdjacentHTML('beforeend', `<div class="mute" style="left:${pct(a)};width:${(b - a) / D * 100}%" title="Muted ${fmt(a)}–${fmt(b)}"></div>`));
+for (let h = 0; h <= 9; h++) $('#ticks').insertAdjacentHTML('beforeend', `<span style="left:${pct(h * 3600)}">${h}:00</span>`);
+$('#nSp').textContent = spikeAt.length; $('#nCl').textContent = clips.length;
+
+function sampleChat(t, n) {
+  const out = []; let s = Math.floor(t) * 31 + 3;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) out.push([t - 20 + i * 40 / n, names[Math.floor(r() * names.length)], lines[Math.floor(r() * lines.length)]]);
+  return out;
+}
+const rateAt = t => Math.round(rate[Math.min(BINS - 1, Math.floor(t / D * BINS))]);
+
+// hover: time, chat rate, a few lines of chat
+const tl = $('#tl'), tip = $('#tip'), cursor = $('#cursor');
+function trackX(e) { const r = mainTr.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, r.left - tl.getBoundingClientRect().left, r.width]; }
+tl.addEventListener('mousemove', e => {
+  const [f, off, w] = trackX(e);
+  if (f < 0 || f > 1) { tip.style.display = cursor.style.display = 'none'; return; }
+  const t = f * D, x = off + f * w;
+  cursor.style.display = tip.style.display = 'block'; cursor.style.left = x + 'px';
+  tip.style.left = Math.min(Math.max(x, 140), tl.clientWidth - 140) + 'px';
+  const near = clips.filter(c => Math.abs(c[0] - t) < 150).length, cat = cats.find(c => t >= c[0] && t < c[1]);
+  const mu = muted.some(([a, b]) => t >= a && t < b);
+  tip.innerHTML = `<div class="row"><span class="t grow">${fmt(t)}</span><span class="dim sm">${rateAt(t)} msgs/min · ${Math.round(chatters[Math.floor(f * BINS)] || 0)} chatters</span></div>
+    <div class="dim sm">${cat[2]}${near ? ` · ${near} clip${near > 1 ? 's' : ''} here` : ''}${mu ? ' · <span style="color:var(--err)">muted</span>' : ''}</div>` +
+    sampleChat(t, 3).map(([, u, m], i) => `<div class="m"><b style="color:${cols[i % cols.length]}">${u}</b>: ${m}</div>`).join('');
+});
+tl.addEventListener('mouseleave', () => tip.style.display = cursor.style.display = 'none');
+
+// selection
+let selA = null, selB = null;
+function setSel(a, b) {
+  selA = a; selB = b; const s = $('#sel');
+  if (a == null) { s.style.display = 'none'; $('#from').textContent = '0:00:00'; $('#to').textContent = 'end'; $('#selLen').textContent = 'Whole video';
+    $('#dlSum').textContent = 'Whole video · 9:27:23'; return; }
+  s.style.display = 'block'; s.style.left = pct(a); s.style.width = (b - a) / D * 100 + '%';
+  $('#from').textContent = fmt(a); $('#to').textContent = fmt(b);
+  $('#selLen').textContent = `${fmt(b - a).replace(/^0:/, '')} selected`;
+  $('#dlSum').textContent = `Section ${fmt(a)}–${fmt(b)} · ${fmt(b - a).replace(/^0:/, '')}`;
+}
+setSel(null);
+$('#whole').onclick = () => setSel(null);
+let drag = null;
+mainTr.addEventListener('mousedown', e => { if (e.target.classList.contains('spk')) return; drag = trackX(e)[0] * D; setSel(drag, drag + 1); });
+window.addEventListener('mousemove', e => { if (drag == null) return; const t = Math.min(1, Math.max(0, trackX(e)[0])) * D; setSel(Math.min(drag, t), Math.max(drag, t) + 1); });
+window.addEventListener('mouseup', e => { if (drag == null) return; const was = drag; drag = null; if (selB - selA < 5) { setSel(null); showChat(was); } });
+
+function showChat(t, label) {
+  $('#chatAt').textContent = fmt(t) + (label ? ` · ${label}` : '');
+  $('#chatRate').textContent = `${rateAt(t)} msgs/min`;
+  $('#msgs').innerHTML = sampleChat(t, 22).map(([tt, u, m], i) => `<div class="m"><span class="tm">${fmt(tt)}</span><b style="color:${cols[(i * 3) % cols.length]}">${u}</b>: ${m}</div>`).join('');
+}
+
+// list
+let tab = 'spikes', picked = null;
+function renderList() {
+  const L = $('#list');
+  if (tab === 'spikes') L.innerHTML = spikeAt.map((t, k) => `<div class="it ${picked === 's' + k ? 'on' : ''}" data-s="${k}">
+      <span class="ts">${fmt(t)}</span><div class="grow"><div class="what">${spikeTitle[k]} <span class="tag">spike</span></div><div class="why">${spikeWhy[k]}</div></div>
+      <div class="acts"><button class="btn sm" data-use="s${k}">Use as section</button></div></div>`).join('');
+  if (tab === 'clips') L.innerHTML = clips.map(([t, n, v], k) => `<div class="it ${picked === 'c' + k ? 'on' : ''}" data-c="${k}">
+      <div class="cth"><span>0:${String(20 + (k * 7) % 40).padStart(2, '0')}</span></div>
+      <div class="grow"><div class="what">${n}</div><div class="why">${fmt(t)} · ${v} views · clipped by ${names[k % names.length]}</div></div>
+      <div class="acts"><button class="btn sm" data-use="c${k}">Use as section</button><button class="btn sec sm">Download clip</button></div></div>`).join('');
+  if (tab === 'cats') L.innerHTML = cats.map(([a, b, n, c], k) => `<div class="it" data-g="${k}">
+      <span class="ts">${fmt(a)}</span><div class="grow"><div class="what"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${c};margin-right:6px"></span>${n}</div>
+      <div class="why">${fmt(b - a)} long</div></div><div class="acts"><button class="btn sm" data-use="g${k}">Use as section</button></div></div>`).join('');
+  document.querySelectorAll('.spk').forEach(s => s.classList.toggle('on', picked === 's' + s.dataset.k));
+}
+function pick(id, use) {
+  picked = id; const k = +id.slice(1);
+  if (id[0] === 's') { showChat(spikeAt[k], spikeTitle[k]); if (use) setSel(spikeAt[k] - 30, spikeAt[k] + 30); }
+  if (id[0] === 'c') { showChat(clips[k][0], clips[k][1]); if (use) setSel(clips[k][0] - 15, clips[k][0] + 25); }
+  if (id[0] === 'g') { showChat(cats[k][0], cats[k][2]); if (use) setSel(cats[k][0], cats[k][1]); }
+  renderList();
+}
+$('#list').addEventListener('click', e => {
+  const u = e.target.dataset.use; if (u) { pick(u, true); return; }
+  const it = e.target.closest('.it'); if (!it) return;
+  pick(it.dataset.s != null ? 's' + it.dataset.s : it.dataset.c != null ? 'c' + it.dataset.c : 'g' + it.dataset.g);
+});
+mainTr.addEventListener('click', e => { if (e.target.classList.contains('spk')) { tab = 'spikes'; setTab(); pick('s' + e.target.dataset.k); } });
+$('#clipTr').addEventListener('click', e => { if (e.target.dataset.c != null) { tab = 'clips'; setTab(); pick('c' + e.target.dataset.c); } });
+function setTab() { document.querySelectorAll('#tabs span').forEach(s => s.classList.toggle('on', s.dataset.t === tab)); renderList(); }
+$('#tabs').onclick = e => { const t = e.target.closest('span')?.dataset.t; if (t) { tab = t; setTab(); } };
+renderList();
+
+// expanded view + filters
+let exp = false; const on = {chatters: true, clips: true, cats: true, muted: true};
+function lanes() {
+  $('#expSw').classList.toggle('on', exp); $('#filters').classList.toggle('hidden', !exp);
+  document.querySelectorAll('.xp').forEach(l => l.classList.toggle('hidden', !exp || !on[l.dataset.l]));
+  $('#clipRow').classList.toggle('hidden', exp && !on.clips);
+}
+$('#expTog').onclick = () => { exp = !exp; lanes(); };
+$('#filters').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; on[c.dataset.l] = !on[c.dataset.l]; c.classList.toggle('on', on[c.dataset.l]); lanes(); };
+lanes();
+</script>
+</body>
+</html>

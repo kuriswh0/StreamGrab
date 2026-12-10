@@ -125,6 +125,15 @@ try:
         return f"{len(pm)} slots"
     check("chat activity", activity)
 
+    def stream_activity():
+        a = call("/api/chat/activity", {"url": TWITCH_VOD, "extras": True})
+        assert {"clips", "categories", "muted", "spikes", "chatters", "samples"} <= set(a), sorted(a)
+        assert a["categories"], "no category"
+        msgs = call("/api/chat/at", {"url": TWITCH_VOD, "t": 3600})["messages"]
+        assert msgs and all({"t", "user", "text"} <= set(m) for m in msgs), msgs[:2]
+        return f"{len(a['spikes'])} spikes, {len(a['clips'])} clips, {len(a['categories'])} categories, {len(msgs)} msgs at 1:00:00"
+    check("stream activity + chat at a moment", stream_activity)
+
     def preview():
         r = call("/api/chat/preview", {"style": {"animate": True, "animate_twitch": True}, "url": TWITCH_VOD, "at": 3600})
         assert r["png"] and r["sample"] == "vod", r.get("sample")

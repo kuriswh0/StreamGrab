@@ -165,6 +165,49 @@
   /* download page: section card is the main box, output options in one slim row */
   .sect { padding:18px; gap:12px; border-color:#9b5cff40; }
   .sect .trim { height:120px; border-radius:11px; }
+  /* stream activity (Twitch VODs): lanes under the trim bar, spikes, clips, hover, activity list */
+  .tlw { position:relative; display:flex; flex-direction:column; gap:4px; }
+  .lane { display:grid; grid-template-columns:0 minmax(0,1fr); align-items:center; }
+  .tlw.act .lane { grid-template-columns:64px minmax(0,1fr); }
+  .lane .nm { font-size:11px; font-weight:600; color:var(--dim); overflow:hidden; white-space:nowrap; padding-right:8px; text-align:right; }
+  .lane .ltr { position:relative; height:20px; background:var(--s1); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .lane .ltr svg { position:absolute; inset:0; width:100%; height:100%; }
+  .tlw.act .ticks { margin-left:64px; }
+  .spk { position:absolute; top:4px; transform:translateX(-50%); z-index:3; font-size:9px; font-weight:800; line-height:15px; padding:0 5px; border-radius:9px;
+    background:#fb923c; color:#1a0d00; cursor:pointer; box-shadow:0 1px 4px #0009; }
+  .spk.on, .cdot.on { outline:2px solid #fff; }
+  .cdot { position:absolute; top:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:#38bdf8; box-shadow:0 0 0 2px var(--s1); cursor:pointer; }
+  .cdot.big { width:11px; height:11px; margin:-5.5px 0 0 -5.5px; }
+  .catb { position:absolute; top:0; bottom:0; display:flex; align-items:center; padding-left:6px; font-size:10px; font-weight:700; color:#0b0b10;
+    white-space:nowrap; overflow:hidden; border-right:2px solid var(--s1); }
+  .mutb { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,#f8717166 0 4px,transparent 4px 8px); border-left:1px solid var(--err); border-right:1px solid var(--err); }
+  .tlmark { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:#fff; z-index:2; pointer-events:none; box-shadow:0 0 6px #000; }
+  .tlcur { position:absolute; top:0; width:1px; background:#ffffffa0; pointer-events:none; z-index:6; display:none; }
+  .tltip { position:absolute; z-index:7; transform:translateX(-50%); top:calc(100% + 4px); width:280px; padding:8px 10px; border-radius:10px; background:#0c0c10f2;
+    border:1px solid var(--line2); box-shadow:0 10px 30px #000a; pointer-events:none; display:none; font-size:12px; }
+  .tltip .tt { font-weight:800; font-variant-numeric:tabular-nums; }
+  .tltip .ml { margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#d6d6de; }
+  .lanefilters .chip i { width:8px; height:8px; border-radius:2px; display:block; }
+  .actsplit { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:12px; }
+  .actsplit > .card { padding:0; display:flex; flex-direction:column; min-height:0; }
+  .acttabs { display:flex; gap:2px; border-bottom:1px solid var(--line); padding:0 10px; }
+  .acttabs button { background:none; border:none; border-bottom:2px solid transparent; color:var(--dim); font:inherit; font-weight:700; font-size:12px; padding:10px 10px 8px; cursor:pointer; }
+  .acttabs button.on { color:var(--text); border-color:var(--accent); }
+  .acttabs em { font-style:normal; color:var(--dim2); font-weight:600; margin-left:4px; }
+  .actlist { max-height:330px; overflow:auto; }
+  .ait { display:flex; gap:10px; align-items:center; padding:9px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .ait:hover { background:var(--s3); } .ait.on { background:#9b5cff14; box-shadow:inset 3px 0 var(--accent); }
+  .ait .ts { font-variant-numeric:tabular-nums; font-weight:800; width:58px; font-size:12px; flex-shrink:0; }
+  .ait .w { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ait .y { font-size:11.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ait .acts { display:flex; gap:5px; visibility:hidden; flex-shrink:0; } .ait:hover .acts, .ait.on .acts { visibility:visible; }
+  .ait .cth { width:64px; aspect-ratio:16/9; border-radius:5px; background:#000 center/cover; position:relative; flex-shrink:0; }
+  .ait .cth span { position:absolute; right:2px; bottom:2px; background:#000c; font-size:9px; padding:0 3px; border-radius:3px; font-weight:700; }
+  .spktag { font-size:10px; font-weight:800; padding:1px 6px; border-radius:8px; background:#fb923c2a; color:#fb923c; margin-left:4px; }
+  .achat { padding:10px 14px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); }
+  .amsgs { max-height:330px; overflow:auto; padding:4px 0; font-size:12.5px; }
+  .amsgs .m { padding:2px 14px; word-wrap:break-word; } .amsgs .m.at { background:#9b5cff1a; }
+  .amsgs .m .tm { color:var(--dim2); font-size:11px; margin-right:6px; font-variant-numeric:tabular-nums; }
   .ticks { position:relative; height:14px; font-size:10px; color:var(--dim); font-variant-numeric:tabular-nums; margin-top:-6px; }
   .ticks span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
   .ticks span:first-child { transform:none; } .ticks span:last-child { transform:translateX(-100%); }
@@ -357,11 +400,36 @@
       <div id="info" class="card info hidden"></div>
 
       <div class="card group sect">
-        <div class="row"><span class="lbl grow">Section</span><span class="hint" id="trimLen"></span><a class="link hidden" id="trimAll">Whole video</a></div>
-        <div class="trim hidden" id="trim"><svg id="trimGraph" viewBox="0 0 100 40" preserveAspectRatio="none"></svg>
-          <div class="sel full" id="trimSel"></div><div class="hd" id="trimA"></div><div class="hd" id="trimZ"></div></div>
-        <div class="ticks hidden" id="trimTicks"></div>
+        <div class="row"><span class="lbl grow">Section</span><span class="hint" id="trimLen"></span><a class="link hidden" id="trimAll">Whole video</a>
+          <label class="tog hidden" id="expTog" style="flex:0 0 auto" title="More lanes: chatters, categories and muted sections"><span class="hint">Expanded view</span><input type="checkbox" class="sw" id="expSw"></label></div>
+        <div class="chips sm lanefilters hidden" id="laneFilters">
+          <label class="chip"><input type="checkbox" class="lf" value="chatters" checked><i style="background:#a78bfa"></i>Chatters</label>
+          <label class="chip"><input type="checkbox" class="lf" value="clips" checked><i style="background:#38bdf8"></i>Clips</label>
+          <label class="chip"><input type="checkbox" class="lf" value="cats" checked><i style="background:#34d399"></i>Categories</label>
+          <label class="chip"><input type="checkbox" class="lf" value="muted" checked><i style="background:var(--err)"></i>Muted sections</label>
+        </div>
+        <div class="tlw" id="tlw">
+          <div class="lane"><span class="nm">Chat</span><div class="trim hidden" id="trim"><svg id="trimGraph" viewBox="0 0 100 40" preserveAspectRatio="none"></svg>
+            <div class="sel full" id="trimSel"></div><div class="hd" id="trimA"></div><div class="hd" id="trimZ"></div><div id="spikes"></div><div class="tlmark hidden" id="tlMark"></div></div></div>
+          <div class="lane hidden" data-l="clips"><span class="nm">Clips</span><div class="ltr" id="clipTr"></div></div>
+          <div class="lane hidden" data-l="chatters"><span class="nm">Chatters</span><div class="ltr"><svg id="chattersSvg" viewBox="0 0 100 20" preserveAspectRatio="none"></svg></div></div>
+          <div class="lane hidden" data-l="cats"><span class="nm">Category</span><div class="ltr" id="catTr"></div></div>
+          <div class="lane hidden" data-l="muted"><span class="nm">Muted</span><div class="ltr" id="muteTr"></div></div>
+          <div class="ticks hidden" id="trimTicks"></div>
+          <div class="tlcur" id="tlCur"></div><div class="tltip" id="tlTip"></div>
+        </div>
         <div class="trimrow"><span class="hint">From</span><input type="text" id="start" placeholder="0:00:00"><span class="hint">to</span><input type="text" id="end" placeholder="end"><span class="grow"></span><span class="hint" id="trimHint">Leave empty for the whole video. Times are h:mm:ss.</span></div>
+      </div>
+
+      <div class="actsplit hidden" id="actCard">
+        <div class="card">
+          <div class="acttabs" id="actTabs"><button class="on" data-t="spikes">Spikes<em id="nSpikes"></em></button><button data-t="clips">Clips<em id="nClips"></em></button><button data-t="cats">Categories<em id="nCats"></em></button></div>
+          <div class="actlist" id="actList"></div>
+        </div>
+        <div class="card">
+          <div class="achat"><span class="lbl grow" style="white-space:nowrap;overflow:hidden">Chat at&nbsp;<span id="achatAt" style="color:var(--text);text-transform:none;letter-spacing:0">—</span></span><span class="hint" id="achatN"></span></div>
+          <div class="amsgs" id="amsgs"><div class="empty">Pick a spike or clip, or click the graph, to see what chat was saying.</div></div>
+        </div>
       </div>
 
       <div class="card outrow">
@@ -846,8 +914,12 @@ function trimSetup(i) {
   $('#trimGraph').innerHTML = '';
   $('#trimHint').textContent = trimDur ? 'Drag across the bar or its handles to pick a section, or type exact times.' : 'Leave empty for the whole video. Times are h:mm:ss.';
   trimDraw();
+  act = null; actPick = null; chatReq++; actRender();
+  $('#tlMark').classList.add('hidden'); $('#achatAt').textContent = '—'; $('#achatN').textContent = '';
+  $('#amsgs').innerHTML = '<div class="empty">Pick a spike or clip, or click the graph, to see what chat was saying.</div>';
   if (trimDur && (i.platform === 'twitch' || i.platform === 'youtube') && i.chat) {
     const url = i.url;
+    $('#tlw').classList.add('act');
     api('/api/chat/activity', {url}).then(a => {
       if (!current || current.url !== url || !a.per_minute?.length) return;
       const v = a.per_minute, max = Math.max(...v, 1), n = v.length;
@@ -855,9 +927,133 @@ function trimSetup(i) {
       $('#trimGraph').innerHTML = `<path d="M0,40 L0,${40 - v[0] / max * 34} L${pts} L100,${40 - v[n - 1] / max * 34} L100,40Z" fill="#9b5cff40" stroke="#b085ff" stroke-width=".6" vector-effect="non-scaling-stroke"/>`;
       $('#trimHint').textContent = 'The graph shows how busy chat was. Drag across it to pick a section, or type exact times.';
       $('#chatCount').classList.remove('hidden'); $('#chatCount b').textContent = Math.round(max).toLocaleString();
-    }).catch(() => {});
+      act = {...a, url}; actRender();
+      if (i.platform !== 'twitch') return;
+      $('#trimHint').textContent = 'Finding clips and spikes…';
+      return api('/api/chat/activity', {url, extras: true}).then(x => {
+        if (!current || current.url !== url) return;
+        act = {...x, url}; actRender();
+        $('#trimHint').textContent = 'Orange marks are spikes, blue dots are clips. Click one, or drag across the graph to pick a section.';
+      });
+    }).catch(() => { if (current && current.url === i.url) $('#trimHint').textContent = 'Drag across the bar to pick a section, or type exact times.'; });
+  } else $('#tlw').classList.remove('act');
+}
+
+/* ---------- stream activity: spikes, clips, categories, muted sections, chat at a moment ---------- */
+let act = null, actPick = null, actTab = 'spikes', actExp = localStorage.getItem('sg.actExp') === '1';
+const lanesOn = JSON.parse(localStorage.getItem('sg.lanes') || '{"chatters":true,"clips":true,"cats":true,"muted":true}');
+const CAT_COLORS = ['#34d399', '#fbbf24', '#60a5fa', '#f472b6', '#a3e635', '#fb7185', '#22d3ee', '#c084fc'];
+const pctT = t => Math.max(0, Math.min(100, t / trimDur * 100)) + '%';
+function actRender() {
+  const a = act, twitchX = !!(a && a.spikes);
+  $('#spikes').innerHTML = twitchX ? a.spikes.map((p, k) => `<span class="spk ${actPick === 's' + k ? 'on' : ''}" data-s="${k}" style="left:${pctT(p.t)}" title="${esc(p.title)} · ${esc(p.why)}">▲</span>`).join('') : '';
+  $('#clipTr').innerHTML = twitchX ? a.clips.map((c, k) => `<span class="cdot ${c.views >= 100 ? 'big' : ''} ${actPick === 'c' + k ? 'on' : ''}" data-c="${k}" style="left:${pctT(c.t + c.length / 2)}" title="${esc(c.title)} · ${c.views.toLocaleString()} views"></span>`).join('') : '';
+  const ch = a && a.chatters;
+  if (ch && ch.length) {
+    const mx = Math.max(...ch, 1), n = ch.length, pts = ch.map((x, k) => `${(k + .5) / n * 100},${20 - x / mx * 17}`).join(' L');
+    $('#chattersSvg').innerHTML = `<path d="M0,20 L${pts} L100,20Z" fill="#a78bfa48" stroke="#a78bfa" stroke-width=".6" vector-effect="non-scaling-stroke"/>`;
+  } else $('#chattersSvg').innerHTML = '';
+  $('#catTr').innerHTML = twitchX ? a.categories.map((c, k) => `<div class="catb" style="left:${pctT(c.start)};width:${(Math.min(c.end, trimDur) - c.start) / trimDur * 100}%;background:${CAT_COLORS[k % CAT_COLORS.length]}" title="${esc(c.name)}">${esc(c.name)}</div>`).join('') : '';
+  $('#muteTr').innerHTML = twitchX ? a.muted.map(m => `<div class="mutb" style="left:${pctT(m.start)};width:${(m.end - m.start) / trimDur * 100}%" title="Muted ${fmtDur(m.start)}–${fmtDur(m.end)}"></div>`).join('') : '';
+  // lanes: clips always (Twitch), the rest in Expanded view
+  const has = {clips: twitchX && a.clips.length, chatters: !!(ch && ch.length && twitchX), cats: twitchX && a.categories.length, muted: twitchX};
+  document.querySelectorAll('#tlw .lane[data-l]').forEach(l => { const k = l.dataset.l;
+    l.classList.toggle('hidden', !has[k] || !lanesOn[k] || (k !== 'clips' && !actExp)); });
+  $('#expTog').classList.toggle('hidden', !twitchX); $('#expSw').checked = actExp;
+  $('#laneFilters').classList.toggle('hidden', !twitchX || !actExp);
+  document.querySelectorAll('.lf').forEach(c => c.checked = !!lanesOn[c.value]);
+  $('#actCard').classList.toggle('hidden', !twitchX);
+  if (!twitchX) return;
+  $('#nSpikes').textContent = a.spikes.length; $('#nClips').textContent = a.clips.length; $('#nCats').textContent = a.categories.length;
+  document.querySelectorAll('#actTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === actTab));
+  const use = (id, label) => `<button class="btn sm" data-use="${id}">${label || 'Use as section'}</button>`;
+  let rows = '';
+  if (actTab === 'spikes') rows = a.spikes.map((p, k) => `<div class="ait ${actPick === 's' + k ? 'on' : ''}" data-id="s${k}">
+      <span class="ts">${fmtDur(p.t)}</span><div class="grow" style="min-width:0"><div class="w">${esc(p.title)}</div><div class="y">${esc(p.why)}</div></div>
+      <div class="acts">${use('s' + k)}</div></div>`).join('') || '<div class="empty">No spikes: chat stayed about as busy the whole time.</div>';
+  if (actTab === 'clips') rows = [...a.clips.keys()].sort((x, y) => a.clips[y].views - a.clips[x].views).map(k => { const c = a.clips[k];
+    return `<div class="ait ${actPick === 'c' + k ? 'on' : ''}" data-id="c${k}">
+      <div class="cth" style="background-image:url('${esc(c.thumbnail)}')"><span>${fmtDur(c.length)}</span></div>
+      <div class="grow" style="min-width:0"><div class="w">${esc(c.title || 'Clip')}</div><div class="y">${fmtDur(c.t)} · ${c.views.toLocaleString()} view${c.views === 1 ? '' : 's'}${c.by ? ' · clipped by ' + esc(c.by) : ''}</div></div>
+      <div class="acts">${use('c' + k)}<button class="btn sec sm" data-clip="${k}">Download clip</button></div></div>`; }).join('') || '<div class="empty">Nobody made a clip from this video.</div>';
+  if (actTab === 'cats') rows = a.categories.map((c, k) => `<div class="ait ${actPick === 'g' + k ? 'on' : ''}" data-id="g${k}">
+      <span class="ts">${fmtDur(c.start)}</span><div class="grow" style="min-width:0"><div class="w"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:${CAT_COLORS[k % CAT_COLORS.length]}"></span>${esc(c.name)}</div>
+      <div class="y">${fmtDur(Math.min(c.end, trimDur) - c.start)} long</div></div><div class="acts">${a.categories.length > 1 ? use('g' + k) : ''}</div></div>`).join('');
+  $('#actList').innerHTML = rows;
+}
+function actItem(id) {
+  const k = +id.slice(1), a = act;
+  if (id[0] === 's') { const p = a.spikes[k]; return {t: p.t, label: p.title, a: p.t - 30, z: p.t + 30}; }
+  if (id[0] === 'c') { const c = a.clips[k]; return {t: c.t + c.length / 2, label: c.title, a: c.t, z: c.t + c.length}; }
+  const c = a.categories[k]; return {t: c.start, label: c.name, a: c.start, z: Math.min(c.end, trimDur)};
+}
+function actSelect(id, useIt) {
+  const it = actItem(id);
+  actPick = id; actRender(); showChatAt(it.t, it.label);
+  if (useIt) {
+    const a = Math.max(0, Math.round(it.a)), z = Math.min(trimDur, Math.round(it.z));
+    $('#start').value = a > 0 ? fmtDur(a) : ''; $('#end').value = z < trimDur ? fmtDur(z) : '';
+    trimDraw(); dlSummary();
   }
 }
+let chatReq = 0;
+async function showChatAt(t, label) {
+  const mine = ++chatReq;
+  Object.assign($('#tlMark').style, {left: pctT(t)}); $('#tlMark').classList.remove('hidden');
+  $('#achatAt').textContent = fmtDur(t) + (label ? ' · ' + label : '');
+  $('#achatN').textContent = '';
+  $('#amsgs').innerHTML = '<div class="empty">Loading chat…</div>';
+  try {
+    const r = await api('/api/chat/at', {url: act.url, t});
+    if (mine !== chatReq) return;
+    const ms = r.messages || [];
+    $('#achatN').textContent = ms.length ? `${ms.length} message${ms.length === 1 ? '' : 's'}` : '';
+    let near = -1, best = 1e9;
+    ms.forEach((m, k) => { const d = Math.abs(m.t - t); if (d < best) { best = d; near = k; } });
+    $('#amsgs').innerHTML = ms.length ? ms.map((m, k) => `<div class="m ${Math.abs(m.t - t) < 3 ? 'at' : ''}" ${k === near ? 'id="amNear"' : ''}><span class="tm">${fmtDur(m.t)}</span><b style="color:${esc(m.color || '#b9a3e3')}">${esc(m.user)}</b>: ${esc(m.text)}</div>`).join('')
+      : '<div class="empty">Nobody chatted around this moment.</div>';
+    const el = $('#amNear'); if (el) $('#amsgs').scrollTop = Math.max(0, el.offsetTop - 60);
+  } catch (e) { if (mine === chatReq) $('#amsgs').innerHTML = `<div class="empty">Couldn't load chat: ${esc(e.message)}</div>`; }
+}
+$('#actTabs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { actTab = t; actRender(); } };
+$('#actList').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (b?.dataset.use) { actSelect(b.dataset.use, true); return; }
+  if (b?.dataset.clip) {
+    b.disabled = true; b.textContent = 'Queued';
+    try { await queue([act.clips[+b.dataset.clip].url], {video: true, chat: false, output_dir: dlDir || undefined}); }
+    catch (err) { b.textContent = 'Failed'; b.title = err.message; }
+    return;
+  }
+  const it = e.target.closest('.ait'); if (it) actSelect(it.dataset.id);
+});
+$('#clipTr').addEventListener('click', e => { const c = e.target.dataset.c; if (c != null) { actTab = 'clips'; actSelect('c' + c); } });
+$('#expSw').onchange = () => { actExp = $('#expSw').checked; localStorage.setItem('sg.actExp', actExp ? '1' : '0'); actRender(); };
+document.querySelectorAll('.lf').forEach(c => c.onchange = () => { lanesOn[c.value] = c.checked; localStorage.setItem('sg.lanes', JSON.stringify(lanesOn)); actRender(); });
+// hover: the time, how busy chat was, the category, clips there, and a few messages from that moment
+$('#tlw').addEventListener('mousemove', e => {
+  const tip = $('#tlTip'), cur = $('#tlCur');
+  if (!trimDur || trimDrag) { tip.style.display = cur.style.display = 'none'; if (!trimDrag) return; }
+  const r = $('#trim').getBoundingClientRect(), w = $('#tlw').getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+  if (f < 0 || f > 1 || e.clientY > w.bottom - 14) { tip.style.display = cur.style.display = 'none'; return; }
+  const t = f * trimDur, x = e.clientX - w.left;
+  Object.assign(cur.style, {display: 'block', left: x + 'px', height: (w.height - 16) + 'px', top: '0'});
+  if (trimDrag) return;
+  let html = `<div class="row"><span class="tt grow">${fmtDur(t)}</span>`;
+  if (act?.per_minute?.length) {
+    const n = act.per_minute.length, b = Math.min(n - 1, Math.floor(f * n));
+    html += `<span class="hint">${Math.round(act.per_minute[b])} msgs/min${act.chatters ? ` · ${Math.round(act.chatters[b])} chatters` : ''}</span></div>`;
+    const cat = act.categories?.find(c => t >= c.start && t < c.end), mu = act.muted?.some(m => t >= m.start && t < m.end);
+    const nc = act.clips?.filter(c => Math.abs(c.t + c.length / 2 - t) < trimDur / 200 + 30).length || 0;
+    const bits = [cat ? esc(cat.name) : '', nc ? `${nc} clip${nc > 1 ? 's' : ''} here` : '', mu ? '<span style="color:var(--err)">muted</span>' : ''].filter(Boolean);
+    if (bits.length) html += `<div class="hint">${bits.join(' · ')}</div>`;
+    html += (act.samples?.[b] || []).map(([u, c, m]) => `<div class="ml"><b style="color:${esc(c || '#b9a3e3')}">${esc(u)}</b>: ${esc(m)}</div>`).join('');
+  } else html += '</div>';
+  tip.innerHTML = html;
+  Object.assign(tip.style, {display: 'block', left: Math.min(Math.max(x, 145), w.width - 145) + 'px'});
+});
+$('#tlw').addEventListener('mouseleave', () => { $('#tlTip').style.display = $('#tlCur').style.display = 'none'; });
+
 function trimDraw() {
   if (!trimDur) { $('#trimAll').classList.add('hidden'); $('#trimLen').textContent = ''; return; }
   const a = Math.max(0, Math.min(trimDur, parseTime($('#start').value) ?? 0));
@@ -873,16 +1069,18 @@ function trimDraw() {
 $('#trimAll').onclick = () => { $('#start').value = ''; $('#end').value = ''; trimDraw(); dlSummary(); };
 $('#trim').addEventListener('pointerdown', e => {
   if (!trimDur || e.button !== 0) return;
+  if (e.target.dataset.s != null) { actTab = 'spikes'; actSelect('s' + e.target.dataset.s); return; }
   e.preventDefault();
   const r = $('#trim').getBoundingClientRect(), at = x => Math.round(Math.max(0, Math.min(1, (x - r.left) / r.width)) * trimDur);
   const a = parseTime($('#start').value) ?? 0, z = parseTime($('#end').value) ?? trimDur, t = at(e.clientX);
   let mode = e.target === $('#trimA') ? 'a' : e.target === $('#trimZ') ? 'z' : e.target === $('#trimSel') && !$('#trimSel').classList.contains('full') ? 'move' : 'new';
-  trimDrag = {r, at, mode, a, z, t0: t, id: e.pointerId};
+  trimDrag = {r, at, mode, a, z, t0: t, id: e.pointerId, moved: false};
   $('#trim').setPointerCapture(e.pointerId);
 });
 $('#trim').addEventListener('pointermove', e => {
   const d = trimDrag; if (!d || e.pointerId !== d.id) return;
   const t = d.at(e.clientX);
+  if (t !== d.t0) d.moved = true;
   let a = d.a, z = d.z;
   if (d.mode === 'a') a = Math.min(t, z - 1);
   else if (d.mode === 'z') z = Math.max(t, a + 1);
@@ -892,7 +1090,11 @@ $('#trim').addEventListener('pointermove', e => {
   $('#end').value = z < trimDur ? fmtDur(z) : '';
   trimDraw(); dlSummary();
 });
-['pointerup', 'pointercancel'].forEach(ev => $('#trim').addEventListener(ev, () => trimDrag = null));
+['pointerup', 'pointercancel'].forEach(ev => $('#trim').addEventListener(ev, e => {
+  const d = trimDrag; trimDrag = null;
+  // a click without dragging on a Twitch VOD's graph shows what chat was saying there
+  if (d && !d.moved && ev === 'pointerup' && act?.spikes) { actPick = null; actRender(); showChatAt(d.t0); }
+}));
 
 /* ---------- summary above the Download button ---------- */
 function dlSummary() {
