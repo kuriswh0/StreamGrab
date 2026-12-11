@@ -334,8 +334,10 @@ def _save_activity(vod, act, info):
 def _twitch_activity(vod, info):
     """The chat graph, plus clips, categories, muted sections and rough spikes (all in one go: the
     clip lookup runs while the chat is sampled)."""
-    if vod in _ACTIVITY:
-        return _ACTIVITY[vod]
+    hit = _ACTIVITY.get(vod)
+    # A VOD that's still recording grows: look again once it's a few minutes longer than last time.
+    if hit and not (info.get("is_live") and (info.get("duration") or 0) - hit.get("duration", 0) > 180):
+        return hit
     if not info.get("is_live"):
         try:
             with open(_activity_file(vod), encoding="utf-8") as f:
